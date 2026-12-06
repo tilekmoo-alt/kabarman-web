@@ -1,5 +1,6 @@
 const router = require('express').Router()
 const pool = require('../db/pool')
+const sqlLower = require('../utils/sqlLower')
 const { authAdmin } = require('../middleware/auth')
 
 async function notifyAdmins(providerId, p) {
@@ -53,7 +54,7 @@ router.get('/', async (req, res) => {
     }
     if (q) {
       params.push(`%${q.toLowerCase()}%`)
-      conditions.push(`(LOWER(p.name) LIKE $${params.length} OR LOWER(p.description) LIKE $${params.length} OR LOWER(c.name) LIKE $${params.length})`)
+      conditions.push(`(${sqlLower('p.name')} LIKE $${params.length} OR ${sqlLower('p.description')} LIKE $${params.length} OR ${sqlLower('c.name')} LIKE $${params.length})`)
     }
 
     const where = conditions.join(' AND ')

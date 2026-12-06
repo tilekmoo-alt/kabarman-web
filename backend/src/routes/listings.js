@@ -1,5 +1,6 @@
 const router = require('express').Router()
 const pool = require('../db/pool')
+const sqlLower = require('../utils/sqlLower')
 const multer = require('multer')
 const sharp = require('sharp')
 const { uploadToR2 } = require('../utils/r2')
@@ -60,7 +61,7 @@ router.get('/', async (req, res) => {
     if (district_id) { params.push(parseInt(district_id)); conditions.push(`l.district_id = $${params.length}`) }
     if (q) {
       params.push(`%${q.toLowerCase()}%`)
-      conditions.push(`(LOWER(l.title) LIKE $${params.length} OR LOWER(l.description) LIKE $${params.length})`)
+      conditions.push(`(${sqlLower('l.title')} LIKE $${params.length} OR ${sqlLower('l.description')} LIKE $${params.length})`)
     }
 
     const where = conditions.join(' AND ')
