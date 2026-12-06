@@ -42,7 +42,7 @@ function ListingCard({ l }) {
       }
       <div className={styles.cardBody}>
         <div className={styles.cardMeta}>
-          <span className="badge badge-green">{l.category}</span>
+          <span className="badge badge-primary">{l.category}</span>
           {l.district_name && <span className="badge badge-gray">📍 {l.district_name}</span>}
         </div>
         <div className={styles.cardTitle}>{l.title}</div>

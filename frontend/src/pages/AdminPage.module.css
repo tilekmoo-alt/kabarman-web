@@ -11,7 +11,7 @@
 }
 .loginLogo {
   font-family: var(--font-head); font-size: 20px;
-  font-weight: 800; color: var(--green); margin-bottom: 8px;
+  font-weight: 800; color: var(--primary); margin-bottom: 8px;
 }
 .loginBox h2 { font-size: 20px; margin-bottom: 24px; color: var(--dark); }
 .loginForm { display: flex; flex-direction: column; gap: 12px; }
@@ -28,7 +28,7 @@
   padding: 0 24px; height: 60px;
   display: flex; align-items: center; justify-content: space-between;
 }
-.dashLogo { font-family: var(--font-head); font-size: 16px; font-weight: 800; color: var(--green); }
+.dashLogo { font-family: var(--font-head); font-size: 16px; font-weight: 800; color: var(--primary); }
 
 .tabs {
   display: flex; gap: 4px; padding: 24px 0 16px;
@@ -42,7 +42,7 @@
 .tabActive {
   padding: 8px 20px; border-radius: 8px;
   background: white; border: none; box-shadow: var(--shadow);
-  font-size: 14px; font-weight: 600; color: var(--green);
+  font-size: 14px; font-weight: 600; color: var(--primary);
 }
 .badge {
   display: inline-flex; align-items: center; justify-content: center;
@@ -60,7 +60,7 @@
   background: white; border-radius: var(--radius-lg);
   padding: 24px; text-align: center;
 }
-.statNum { font-family: var(--font-head); font-size: 36px; font-weight: 800; color: var(--green); }
+.statNum { font-family: var(--font-head); font-size: 36px; font-weight: 800; color: var(--primary); }
 .statLabel { font-size: 13px; color: var(--gray); margin-top: 4px; }
 
 .districtStats {
@@ -73,7 +73,7 @@
   padding: 8px 0; border-bottom: 1px solid var(--border);
   font-size: 14px;
 }
-.districtCount { font-weight: 700; color: var(--green); }
+.districtCount { font-weight: 700; color: var(--primary); }
 
 /* Pending */
 .pendingList { display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
@@ -108,7 +108,7 @@
 .listingDate { font-size: 12px; color: var(--gray); }
 .btnBump {
   flex-shrink: 0;
-  background: var(--green); color: white;
+  background: var(--primary); color: white;
   border: none; border-radius: 8px;
   padding: 8px 16px; font-size: 13px; font-weight: 600;
   cursor: pointer; transition: opacity 0.15s;

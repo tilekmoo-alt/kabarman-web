@@ -16,13 +16,13 @@
 }
 .searchInput::placeholder { color: #bbb; }
 .searchBtn {
-  background: var(--green); color: white;
+  background: var(--primary); color: white;
   border: none; padding: 14px 24px;
   font-size: 15px; font-weight: 600;
   cursor: pointer; white-space: nowrap;
   transition: background 0.15s;
 }
-.searchBtn:hover { background: #0f5c45; }
+.searchBtn:hover { background: #EA580C; }
 
 .hint {
   text-align: center; padding: 64px 0;
@@ -46,7 +46,7 @@
   margin-bottom: 16px;
 }
 .sectionTitle { font-size: 20px; font-weight: 700; color: var(--dark); margin: 0; }
-.seeAll { font-size: 14px; color: var(--green); text-decoration: none; font-weight: 500; }
+.seeAll { font-size: 14px; color: var(--primary); text-decoration: none; font-weight: 500; }
 .seeAll:hover { text-decoration: underline; }
 
 /* Listing cards */
@@ -72,9 +72,9 @@
 .lImgEmpty::before { content: '🖼'; font-size: 22px; opacity: 0.4; }
 .lImgEmpty span { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.03em; }
 .lBody { padding: 12px; }
-.lCat { font-size: 11px; color: var(--green); font-weight: 600; margin-bottom: 4px; }
+.lCat { font-size: 11px; color: var(--primary); font-weight: 600; margin-bottom: 4px; }
 .lTitle { font-size: 14px; font-weight: 600; margin-bottom: 4px; line-height: 1.3; }
-.lPrice { font-size: 15px; font-weight: 800; color: var(--green); margin-bottom: 2px; }
+.lPrice { font-size: 15px; font-weight: 800; color: var(--primary); margin-bottom: 2px; }
 .lLoc { font-size: 12px; color: var(--gray); }
 
 /* Provider cards */
@@ -92,7 +92,7 @@
 .pHead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .pAvatar {
   width: 44px; height: 44px; border-radius: 50%;
-  background: var(--green); color: white;
+  background: var(--primary); color: white;
   display: flex; align-items: center; justify-content: center;
   font-size: 18px; font-weight: 700; flex-shrink: 0;
 }
@@ -108,7 +108,7 @@
   text-decoration: underline; opacity: 0.6; display: block;
 }
 .reportBtn:hover { opacity: 1; color: #e74c3c; }
-.reportBtn:disabled { cursor: default; color: var(--green); opacity: 1; text-decoration: none; }
+.reportBtn:disabled { cursor: default; color: var(--primary); opacity: 1; text-decoration: none; }
 
 @media (max-width: 640px) {
   .listingGrid { grid-template-columns: 1fr 1fr; }

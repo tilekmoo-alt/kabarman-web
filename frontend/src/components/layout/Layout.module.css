@@ -31,7 +31,7 @@
   line-height: 1; flex-shrink: 0;
   transition: background 0.15s, color 0.15s;
 }
-.backBtn:hover { background: var(--green-pale); color: var(--green); }
+.backBtn:hover { background: var(--primary-pale); color: var(--primary); }
 
 .nav { display: flex; gap: 4px; flex: 1; }
 .nav a {
@@ -39,8 +39,8 @@
   font-size: 14px; font-weight: 500; color: var(--gray);
   transition: all 0.15s; text-decoration: none;
 }
-.nav a:hover { background: var(--green-pale); color: var(--green); }
-.nav a.active { background: var(--green-pale); color: var(--green); font-weight: 600; }
+.nav a:hover { background: var(--primary-pale); color: var(--primary); }
+.nav a.active { background: var(--primary-pale); color: var(--primary); font-weight: 600; }
 
 .tgBtn { margin-left: auto; white-space: nowrap; }
 .headerBtns { margin-left: auto; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
@@ -96,11 +96,11 @@
 }
 .userAvatar {
   width: 36px; height: 36px; border-radius: 50%;
-  object-fit: cover; border: 2px solid var(--green);
+  object-fit: cover; border: 2px solid var(--primary);
 }
 .userInitial {
   width: 36px; height: 36px; border-radius: 50%;
-  background: var(--green); color: white;
+  background: var(--primary); color: white;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 16px;
 }
@@ -165,7 +165,7 @@
   font-size: 14px; line-height: 1.5;
 }
 .stepNum {
-  background: var(--green); color: white;
+  background: var(--primary); color: white;
   border-radius: 50%; width: 28px; height: 28px;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 13px; flex-shrink: 0;
@@ -186,19 +186,19 @@
   padding: 12px 14px; font-size: 14px; color: #555; line-height: 1.5;
 }
 .modalBtnOutline {
-  width: 100%; background: var(--green); color: white;
+  width: 100%; background: var(--primary); color: white;
   border: none; border-radius: 12px; padding: 14px;
   font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 20px;
   transition: background 0.15s;
 }
-.modalBtnOutline:hover { background: var(--green-dark, #0f5c45); }
+.modalBtnOutline:hover { background: var(--primary-dark); }
 .modalBtn {
-  width: 100%; background: var(--green); color: white;
+  width: 100%; background: var(--primary); color: white;
   border: none; border-radius: 12px; padding: 14px;
   font-size: 16px; font-weight: 600; cursor: pointer;
   transition: background 0.15s;
 }
-.modalBtn:hover { background: var(--green-dark, #0f5c45); }
+.modalBtn:hover { background: var(--primary-dark); }
 
 .modalSub { color: var(--gray); font-size: 14px; margin: -8px 0 24px; text-align: center; line-height: 1.5; }
 

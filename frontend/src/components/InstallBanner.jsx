@@ -48,7 +48,7 @@ export default function InstallBanner() {
       <div className={styles.content}>
         <img src="/logo-icon.png" alt="" className={styles.icon} />
         <div className={styles.text}>
-          <strong>Кабарман</strong>
+          <strong>ТезТап</strong>
           {ios
             ? <span>Нажмите <b>Поделиться</b> → <b>На экран домой</b></span>
             : <span>Установите приложение на телефон</span>

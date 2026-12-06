@@ -42,8 +42,8 @@
   transition: all 0.15s;
   color: var(--dark);
 }
-.catBtn:hover { border-color: var(--green); color: var(--green); }
-.catActive { background: var(--green); color: white; border-color: var(--green); }
+.catBtn:hover { border-color: var(--primary); color: var(--primary); }
+.catActive { background: var(--primary); color: white; border-color: var(--primary); }
 
 .filters {
   display: flex;
@@ -106,7 +106,7 @@
 .cardBody { padding: 14px; }
 .cardMeta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .cardTitle { font-size: 16px; font-weight: 700; color: var(--dark); margin-bottom: 6px; line-height: 1.3; }
-.cardPrice { font-size: 18px; font-weight: 800; color: var(--green); margin-bottom: 8px; }
+.cardPrice { font-size: 18px; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
 .cardDesc  { font-size: 13px; color: var(--gray); line-height: 1.5; margin-bottom: 12px; }
 .cardBtn   { width: 100%; text-align: center; }
 

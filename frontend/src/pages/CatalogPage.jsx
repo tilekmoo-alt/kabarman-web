@@ -6,7 +6,7 @@ import styles from './CatalogPage.module.css'
 
 function ProviderCard({ p }) {
   const [reported, setReported] = useState(false)
-  const wa = `https://wa.me/${p.phone.replace(/\D/g, '')}?text=${encodeURIComponent('Здравствуйте! Нашёл вас на Кабарман.')}`
+  const wa = `https://wa.me/${p.phone.replace(/\D/g, '')}?text=${encodeURIComponent('Здравствуйте! Нашёл вас на ТезТап.')}`
   const tg = p.tg_username ? `https://t.me/${p.tg_username}` : null
   const ig = p.social_link
     ? p.social_link.startsWith('http')
@@ -24,7 +24,7 @@ function ProviderCard({ p }) {
         <div className={styles.cardInfo}>
           <div className={styles.cardName}>{p.name}</div>
           <div className={styles.cardMeta}>
-            <span className="badge badge-green">{p.emoji} {p.category}</span>
+            <span className="badge badge-primary">{p.emoji} {p.category}</span>
             <span className="badge badge-gray">📍 {p.district}</span>
           </div>
         </div>

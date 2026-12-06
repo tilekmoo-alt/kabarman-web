@@ -20,8 +20,8 @@
   transition: all 0.15s;
   text-align: center;
 }
-.catTile:hover { border-color: var(--green); }
-.catTileActive { border-color: var(--green); background: var(--green-pale); color: var(--green); }
+.catTile:hover { border-color: var(--primary); }
+.catTileActive { border-color: var(--primary); background: var(--primary-pale); color: var(--primary); }
 
 .catEmoji { font-size: 28px; }
 
@@ -97,7 +97,7 @@
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.photoAdd:hover { border-color: var(--green); color: var(--green); }
+.photoAdd:hover { border-color: var(--primary); color: var(--primary); }
 
 @media (max-width: 480px) {
   .catGrid { grid-template-columns: repeat(3, 1fr); gap: 8px; }

@@ -22,7 +22,7 @@ function LoginForm({ onLogin }) {
   return (
     <div className={styles.loginWrap}>
       <div className={styles.loginBox}>
-        <div className={styles.loginLogo}>📣 KABARMAN</div>
+        <div className={styles.loginLogo}>📣 TEZTAP</div>
         <h2>Панель администратора</h2>
         {error && <div className={styles.error}>{error}</div>}
         <form onSubmit={submit} className={styles.loginForm}>
@@ -95,7 +95,7 @@ function ListingsTab() {
               <div className={styles.listingInfo}>
                 <div className={styles.listingTitle}>{l.title}</div>
                 <div className={styles.listingMeta}>
-                  <span className="badge badge-green">{l.category}</span>
+                  <span className="badge badge-primary">{l.category}</span>
                   {l.district_name && <span className="badge badge-gray">📍 {l.district_name}</span>}
                   <span className={styles.listingDate}>
                     {wasBumped
@@ -147,7 +147,7 @@ function Dashboard() {
   return (
     <div className={styles.dash}>
       <div className={styles.dashHeader}>
-        <div className={styles.dashLogo}>📣 KABARMAN — Администратор</div>
+        <div className={styles.dashLogo}>📣 TEZTAP — Администратор</div>
         <button onClick={logout} className="btn btn-outline btn-sm">Выйти</button>
       </div>
 
@@ -203,7 +203,7 @@ function Dashboard() {
                   <div>
                     <div className={styles.pendingName}>{p.name}</div>
                     <div className={styles.pendingMeta}>
-                      <span className="badge badge-green">{p.emoji} {p.category}</span>
+                      <span className="badge badge-primary">{p.emoji} {p.category}</span>
                       <span className="badge badge-gray">📍 {p.district}</span>
                     </div>
                   </div>

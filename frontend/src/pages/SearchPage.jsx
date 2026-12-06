@@ -145,7 +145,7 @@ function ListingCard({ l }) {
 
 function ProviderCard({ p }) {
   const [reported, setReported] = useState(false)
-  const wa = `https://wa.me/${p.phone.replace(/\D/g, '')}?text=${encodeURIComponent('Здравствуйте! Нашёл вас на Кабарман.')}`
+  const wa = `https://wa.me/${p.phone.replace(/\D/g, '')}?text=${encodeURIComponent('Здравствуйте! Нашёл вас на ТезТап.')}`
   const tg = p.tg_username ? `https://t.me/${p.tg_username}` : null
   const ig = p.social_link
     ? p.social_link.startsWith('http') ? p.social_link : `https://instagram.com/${p.social_link.replace(/^@/, '')}`
@@ -159,7 +159,7 @@ function ProviderCard({ p }) {
         <div>
           <div className={styles.pName}>{p.name}</div>
           <div className={styles.pMeta}>
-            <span className="badge badge-green">{p.emoji} {p.category}</span>
+            <span className="badge badge-primary">{p.emoji} {p.category}</span>
             <span className="badge badge-gray">📍 {p.district}</span>
           </div>
         </div>

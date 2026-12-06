@@ -11,7 +11,7 @@ function InstallModal({ onClose }) {
       <div className={styles.modal} onClick={e => e.stopPropagation()}>
         <button className={styles.modalClose} onClick={onClose}>✕</button>
         <div className={styles.modalIcon}>📱</div>
-        <h2 className={styles.modalTitle}>Скачать Кабарман</h2>
+        <h2 className={styles.modalTitle}>Скачать ТезТап</h2>
         <p className={styles.modalSub}>Бесплатное приложение для объявлений и услуг Кыргызстана</p>
 
         <div className={styles.storeBadges}>
@@ -115,7 +115,7 @@ export default function Layout() {
             </div>
           </div>
           <div className={styles.footerBottom}>
-            © 2025 Кабарман — Кыргызстан
+            © 2026 ТезТап — Кыргызстан
           </div>
         </div>
       </footer>

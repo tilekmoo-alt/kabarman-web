@@ -47,7 +47,7 @@ export default function ListingDetailPage() {
     ? `${Number(listing.price).toLocaleString('ru')} сом`
     : 'Бесплатно'
 
-  const wa = `https://wa.me/${listing.contact_phone.replace(/\D/g,'')}?text=${encodeURIComponent('Здравствуйте! Вижу ваше объявление на Кабарман.')}`
+  const wa = `https://wa.me/${listing.contact_phone.replace(/\D/g,'')}?text=${encodeURIComponent('Здравствуйте! Вижу ваше объявление на ТезТап.')}`
   const tg = listing.tg_username ? `https://t.me/${listing.tg_username}` : null
 
   return (
@@ -103,7 +103,7 @@ export default function ListingDetailPage() {
           {/* Инфо */}
           <div className={styles.info}>
             <div className={styles.meta}>
-              <span className="badge badge-green">{listing.category}</span>
+              <span className="badge badge-primary">{listing.category}</span>
               {listing.district_name && <span className="badge badge-gray">📍 {listing.district_name}</span>}
               {listing.oblast_name   && <span className="badge badge-gray">🗺 {listing.oblast_name}</span>}
             </div>

@@ -68,8 +68,8 @@
 }
 
 .cardService:hover {
-  border-color: #16a34a;
-  box-shadow: 0 8px 24px rgba(22,163,74,0.12);
+  border-color: #F97316;
+  box-shadow: 0 8px 24px rgba(249,115,22,0.12);
 }
 
 .icon {
@@ -97,7 +97,7 @@
 }
 
 .cardService .arrow {
-  color: #16a34a;
+  color: #F97316;
 }
 
 @media (max-width: 600px) {

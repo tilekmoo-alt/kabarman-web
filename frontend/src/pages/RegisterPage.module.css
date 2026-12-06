@@ -10,16 +10,16 @@
   font-size: 13px; font-weight: 500; color: var(--gray);
   padding-bottom: 12px; border-bottom: 2px solid var(--border);
 }
-.stepActive { color: var(--green); border-bottom-color: var(--green); }
-.stepDone { color: var(--green); border-bottom-color: var(--green); }
+.stepActive { color: var(--primary); border-bottom-color: var(--primary); }
+.stepDone { color: var(--primary); border-bottom-color: var(--primary); }
 .stepNum {
   width: 24px; height: 24px; border-radius: 50%;
   background: var(--border); color: var(--gray);
   display: flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 700; flex-shrink: 0;
 }
-.stepActive .stepNum { background: var(--green); color: white; }
-.stepDone .stepNum { background: var(--green); color: white; }
+.stepActive .stepNum { background: var(--primary); color: white; }
+.stepDone .stepNum { background: var(--primary); color: white; }
 
 .error {
   background: #FEF2F2; border: 1px solid #FECACA;
