@@ -1,6 +1,7 @@
 const router = require('express').Router()
 const pool = require('../db/pool')
 const sqlLower = require('../utils/sqlLower')
+const { containsBadWords, normalizePhone } = require('../utils/moderation')
 const multer = require('multer')
 const sharp = require('sharp')
 const { uploadToR2 } = require('../utils/r2')
@@ -13,7 +14,7 @@ async function notifyAdminsNewListing(listingId, l) {
 
   const priceStr = l.is_negotiable ? 'Договорная' : l.price ? `${l.price} сом` : 'Бесплатно'
   const text =
-    `📢 <b>Новое объявление — Кабарман</b>\n\n` +
+    `📢 <b>Новое объявление — ТезТап</b>\n\n` +
     `🏷 ${l.category}\n` +
     `📌 ${l.title}\n` +
     `💰 ${priceStr}\n` +
@@ -24,7 +25,8 @@ async function notifyAdminsNewListing(listingId, l) {
 
   const keyboard = {
     inline_keyboard: [[
-      { text: '❌ Удалить', callback_data: `del_listing:${listingId}` }
+      { text: '❌ Удалить', callback_data: `del_listing:${listingId}` },
+      { text: '🚫 Удалить + бан автора', callback_data: `ban_listing:${listingId}` }
     ]]
   }
 
@@ -190,6 +192,16 @@ router.post('/', async (req, res) => {
 
     if (!title || !category || !contact_phone) {
       return res.status(400).json({ error: 'Заполните обязательные поля' })
+    }
+
+    // Фильтр недопустимого контента
+    if (containsBadWords(title, description, contact_name)) {
+      return res.status(400).json({ error: 'Объявление содержит недопустимые слова. Исправьте текст.' })
+    }
+    // Заблокированные за нарушения авторы не могут публиковать
+    const banned = await pool.query('SELECT 1 FROM banned_phones WHERE phone = $1', [normalizePhone(contact_phone)])
+    if (banned.rows.length) {
+      return res.status(403).json({ error: 'Публикация с этого номера заблокирована за нарушение правил.' })
     }
 
     const result = await pool.query(`

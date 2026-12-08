@@ -17,6 +17,12 @@ async function runMigrations() {
   try {
     await pool.query(`ALTER TABLE providers ADD COLUMN IF NOT EXISTS photos JSONB DEFAULT '[]'`)
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS bumped_at TIMESTAMPTZ`)
+    // Модерация: забаненные авторы и журнал жалоб
+    await pool.query(`CREATE TABLE IF NOT EXISTS banned_phones (
+      phone TEXT PRIMARY KEY, reason TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)
+    await pool.query(`CREATE TABLE IF NOT EXISTS reports (
+      id SERIAL PRIMARY KEY, type TEXT NOT NULL, target_id INTEGER NOT NULL,
+      reason TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)
     await pool.query(`
       INSERT INTO categories (name, emoji, is_active, sort_order)
       SELECT 'Попутка', '🚌', true, 99

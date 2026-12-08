@@ -87,8 +87,18 @@ router.get('/admin/pending', authAdmin, async (req, res) => {
 
 // POST /api/report — жалоба на объявление или бизнес
 router.post('/report', async (req, res) => {
+  // type: 'listing' — жалоба на объявление, 'block' — пользователь заблокировал автора объявления,
+  //       'provider' — жалоба на бизнес
   const { type, id } = req.body
-  if (!type || !id) return res.status(400).json({ error: 'Укажите type и id' })
+  const reason = String(req.body.reason || '').slice(0, 200).replace(/[<>&]/g, '')
+  if (!['listing', 'block', 'provider'].includes(type) || !id) {
+    return res.status(400).json({ error: 'Укажите type и id' })
+  }
+  const isListing = type === 'listing' || type === 'block'
+
+  try {
+    await pool.query('INSERT INTO reports (type, target_id, reason) VALUES ($1, $2, $3)', [type, parseInt(id), reason || null])
+  } catch (_) {}
 
   const token    = process.env.BOT_TOKEN
   const adminIds = (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -96,13 +106,20 @@ router.post('/report', async (req, res) => {
   if (token && adminIds.length) {
     let text = ''
     const keyboard = {
-      inline_keyboard: [[
-        { text: '❌ Удалить', callback_data: `del_${type}:${id}` }
-      ]]
+      inline_keyboard: [isListing
+        ? [
+            { text: '❌ Удалить', callback_data: `del_listing:${id}` },
+            { text: '🚫 Удалить + бан автора', callback_data: `ban_listing:${id}` },
+          ]
+        : [{ text: '❌ Удалить', callback_data: `del_provider:${id}` }]
+      ]
     }
+    const header = type === 'block'
+      ? `🚫 <b>Пользователь заблокировал автора объявления #${id}</b>`
+      : `🚩 <b>Жалоба на объявление #${id}</b>`
 
     try {
-      if (type === 'listing') {
+      if (isListing) {
         const r = await pool.query(
           `SELECT l.title, l.category, l.price, l.is_negotiable, l.contact_phone,
                   l.description, d.name AS district
@@ -114,7 +131,9 @@ router.post('/report', async (req, res) => {
         if (l) {
           const price = l.is_negotiable ? 'Договорная' : l.price ? `${l.price} сом` : 'Бесплатно'
           text =
-            `🚩 <b>Жалоба на объявление #${id}</b>\n\n` +
+            `${header}\n` +
+            (reason ? `❗ Причина: ${reason}\n` : '') +
+            `⏱ Рассмотреть в течение 24 часов\n\n` +
             `📌 ${l.title}\n` +
             `🏷 ${l.category} · 💰 ${price}\n` +
             (l.district ? `📍 ${l.district}\n` : '') +
@@ -143,7 +162,7 @@ router.post('/report', async (req, res) => {
       }
     } catch (_) {}
 
-    if (!text) text = `🚩 <b>Жалоба на ${type === 'listing' ? 'объявление' : 'бизнес'} #${id}</b>`
+    if (!text) text = isListing ? header : `🚩 <b>Жалоба на бизнес #${id}</b>`
 
     for (const chatId of adminIds) {
       try {

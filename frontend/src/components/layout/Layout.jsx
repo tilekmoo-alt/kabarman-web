@@ -115,7 +115,9 @@ export default function Layout() {
             </div>
           </div>
           <div className={styles.footerBottom}>
-            © 2026 ТезТап — Кыргызстан
+            © 2026 ТезТап — Кыргызстан ·{' '}
+            <a href="/terms.html">Правила</a> ·{' '}
+            <a href="/privacy.html">Конфиденциальность</a>
           </div>
         </div>
       </footer>
