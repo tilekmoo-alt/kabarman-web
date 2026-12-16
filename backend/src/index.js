@@ -37,7 +37,15 @@ runMigrations()
 app.set('trust proxy', 1)
 app.use(cors({ origin: process.env.FRONTEND_URL || '*', credentials: true }))
 app.use(express.json())
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 200 }))
+// Mobile operators in KG put thousands of users behind one IP (CGNAT),
+// so reading is limited loosely and only writes are limited strictly.
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 3000, standardHeaders: true, legacyHeaders: false }))
+const writeLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 300, standardHeaders: true, legacyHeaders: false,
+  skip: req => req.method === 'GET',
+  message: { error: 'Слишком много запросов. Попробуйте через час.' },
+})
+app.use(['/api/listings', '/api/report'], writeLimit)
 
 app.use('/api/providers', providersRouter)
 app.use('/api/listings', listingsRouter)

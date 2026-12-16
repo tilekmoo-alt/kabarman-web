@@ -203,6 +203,16 @@ router.post('/', async (req, res) => {
     if (banned.rows.length) {
       return res.status(403).json({ error: 'Публикация с этого номера заблокирована за нарушение правил.' })
     }
+    // Anti-spam: at most 5 listings per phone number per 24 hours
+    const recent = await pool.query(
+      `SELECT COUNT(*) FROM listings
+       WHERE RIGHT(REGEXP_REPLACE(contact_phone, '\\D', '', 'g'), 9) = $1
+         AND created_at > NOW() - INTERVAL '24 hours'`,
+      [normalizePhone(contact_phone)]
+    )
+    if (parseInt(recent.rows[0].count) >= 5) {
+      return res.status(429).json({ error: 'С одного номера можно подать не больше 5 объявлений в сутки. Попробуйте завтра.' })
+    }
 
     const result = await pool.query(`
       INSERT INTO listings (
