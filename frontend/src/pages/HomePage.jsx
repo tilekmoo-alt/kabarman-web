@@ -25,6 +25,7 @@ const LISTING_CATS = [
   { emoji: '⛺', name: 'А-фреймы и барнхаусы' },
   { emoji: '🛍', name: 'Барахолка' },
   { emoji: '🎓', name: 'Образование, курсы' },
+  { emoji: '🎉', name: 'Развлечения' },
   { emoji: '📦', name: 'Другое' },
 ]
 
