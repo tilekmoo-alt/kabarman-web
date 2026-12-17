@@ -9,6 +9,7 @@ const providersRouter = require('./routes/providers')
 const miscRouter = require('./routes/misc')
 const listingsRouter = require('./routes/listings')
 const authRouter = require('./routes/auth')
+const appLinkRouter = require('./routes/applink')
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -22,6 +23,9 @@ async function runMigrations() {
     await pool.query(`CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`)
     await pool.query(`INSERT INTO app_config (key, value) VALUES ('latest_version', '1.0.1'), ('min_version', '1.0.0')
       ON CONFLICT (key) DO NOTHING`)
+    // Clicks on the kabarman.kg/app download link
+    await pool.query(`CREATE TABLE IF NOT EXISTS app_link_clicks (
+      id SERIAL PRIMARY KEY, src TEXT, platform TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)
     // Модерация: забаненные авторы и журнал жалоб
     await pool.query(`CREATE TABLE IF NOT EXISTS banned_phones (
       phone TEXT PRIMARY KEY, reason TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)
@@ -56,6 +60,8 @@ app.use('/api/providers', providersRouter)
 app.use('/api/listings', listingsRouter)
 app.use('/api/auth', authRouter)
 app.use('/api', miscRouter)
+
+app.use('/app', appLinkRouter)
 
 app.get('/health', (req, res) => res.json({ status: 'ok', app: 'Кабарман API' }))
 
