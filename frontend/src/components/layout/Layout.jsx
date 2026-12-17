@@ -109,7 +109,6 @@ export default function Layout() {
               </div>
               <div className={styles.footerCol}>
                 <div className={styles.footerTitle}>Контакты</div>
-                <a href="https://t.me/kabarmanbot">Telegram бот</a>
                 <a href="https://t.me/kabarman_admin">Поддержка</a>
               </div>
             </div>
