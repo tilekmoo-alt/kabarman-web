@@ -20,6 +20,7 @@ async function notifyAdminsNewListing(listingId, l) {
     `💰 ${priceStr}\n` +
     (l.description ? `📝 ${l.description.slice(0, 100)}\n` : '') +
     `📞 ${l.contact_phone}\n` +
+    (l.contact_phone2 ? `📞 ${l.contact_phone2}\n` : '') +
     (l.tg_username ? `✈️ @${l.tg_username}\n` : '') +
     `\nID: ${listingId}`
 
@@ -187,7 +188,7 @@ router.post('/', async (req, res) => {
     const {
       title, description, price, is_negotiable,
       category, oblast_id, district_id,
-      contact_name, contact_phone, tg_username, photos
+      contact_name, contact_phone, contact_phone2, tg_username, photos
     } = req.body
 
     if (!title || !category || !contact_phone) {
@@ -218,8 +219,8 @@ router.post('/', async (req, res) => {
       INSERT INTO listings (
         title, description, price, is_negotiable, photos,
         category, oblast_id, district_id,
-        contact_name, contact_phone, tg_username, source, expires_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'web', NOW() + INTERVAL '30 days')
+        contact_name, contact_phone, tg_username, source, expires_at, contact_phone2
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'web', NOW() + INTERVAL '30 days', $12)
       RETURNING *
     `, [
       title,
@@ -232,7 +233,8 @@ router.post('/', async (req, res) => {
       district_id ? parseInt(district_id) : null,
       contact_name || null,
       contact_phone,
-      tg_username || null
+      tg_username || null,
+      contact_phone2 ? String(contact_phone2).slice(0, 20) : null
     ])
 
     const newListing = result.rows[0]
