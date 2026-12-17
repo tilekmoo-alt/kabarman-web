@@ -18,6 +18,10 @@ async function runMigrations() {
     await pool.query(`ALTER TABLE providers ADD COLUMN IF NOT EXISTS photos JSONB DEFAULT '[]'`)
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS bumped_at TIMESTAMPTZ`)
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS contact_phone2 TEXT`)
+    // App version control: the app shows an update banner (latest) or blocks old builds (min)
+    await pool.query(`CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`)
+    await pool.query(`INSERT INTO app_config (key, value) VALUES ('latest_version', '1.0.1'), ('min_version', '1.0.0')
+      ON CONFLICT (key) DO NOTHING`)
     // Модерация: забаненные авторы и журнал жалоб
     await pool.query(`CREATE TABLE IF NOT EXISTS banned_phones (
       phone TEXT PRIMARY KEY, reason TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)

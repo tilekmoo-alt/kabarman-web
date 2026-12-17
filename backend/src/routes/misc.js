@@ -10,6 +10,17 @@ router.get('/categories', async (req, res) => {
   res.json(result.rows)
 })
 
+// GET /api/app-version — latest and minimum supported app versions (edit rows in app_config)
+router.get('/app-version', async (req, res) => {
+  try {
+    const r = await pool.query(`SELECT key, value FROM app_config WHERE key IN ('latest_version', 'min_version')`)
+    const cfg = Object.fromEntries(r.rows.map(x => [x.key, x.value]))
+    res.json({ latest: cfg.latest_version || null, min: cfg.min_version || null })
+  } catch (e) {
+    res.json({ latest: null, min: null })
+  }
+})
+
 // GET /api/oblasts
 router.get('/oblasts', async (req, res) => {
   const result = await pool.query('SELECT * FROM oblasts WHERE is_active=true ORDER BY sort_order')
