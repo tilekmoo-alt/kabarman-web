@@ -25,6 +25,7 @@ const CATS = [
   { emoji: '⛺', name: 'А-фреймы и барнхаусы' },
   { emoji: '🛍', name: 'Барахолка' },
   { emoji: '🎓', name: 'Образование, курсы' },
+  { emoji: '📦', name: 'Другое' },
 ]
 
 function ListingCard({ l }) {
