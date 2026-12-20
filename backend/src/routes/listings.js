@@ -6,6 +6,7 @@ const multer = require('multer')
 const sharp = require('sharp')
 const { uploadToR2 } = require('../utils/r2')
 const authUser = require('../middleware/authUser')
+const { currentCategory } = require('../utils/categories')
 
 async function notifyAdminsNewListing(listingId, l) {
   const token = process.env.BOT_TOKEN
@@ -59,7 +60,7 @@ router.get('/', async (req, res) => {
     const params = []
     const conditions = ['l.is_active = true', '(l.expires_at IS NULL OR l.expires_at > NOW())']
 
-    if (category) { params.push(category); conditions.push(`l.category = $${params.length}`) }
+    if (category) { params.push(currentCategory(category)); conditions.push(`l.category = $${params.length}`) }
     if (oblast_id) { params.push(parseInt(oblast_id)); conditions.push(`l.oblast_id = $${params.length}`) }
     if (district_id) { params.push(parseInt(district_id)); conditions.push(`l.district_id = $${params.length}`) }
     if (q) {
@@ -187,9 +188,10 @@ router.post('/', async (req, res) => {
   try {
     const {
       title, description, price, is_negotiable,
-      category, oblast_id, district_id,
+      oblast_id, district_id,
       contact_name, contact_phone, contact_phone2, tg_username, photos
     } = req.body
+    const category = req.body.category ? currentCategory(req.body.category) : null
 
     if (!title || !category || !contact_phone) {
       return res.status(400).json({ error: 'Заполните обязательные поля' })

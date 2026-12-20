@@ -25,6 +25,7 @@ const CATS = [
   { emoji: '🏡', name: 'Все для дома' },
   { emoji: '⛺', name: 'А-фреймы и барнхаусы' },
   { emoji: '🛍', name: 'Барахолка' },
+  { emoji: '🛒', name: 'Куплю' },
   { emoji: '🎓', name: 'Образование, курсы' },
   { emoji: '🎉', name: 'Развлечения' },
   { emoji: '📦', name: 'Другое' },
@@ -42,6 +43,7 @@ export default function NewListingPage() {
   const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false) // review summary before publishing
 
   const [form, setForm] = useState({
     category: '', oblast_id: '', district: '',
@@ -101,8 +103,14 @@ export default function NewListingPage() {
     else fileRef.current?.click()
   }
 
-  const submit = async () => {
+  // Listings cannot be edited after publishing, so the author reviews a summary first
+  const submit = () => {
     if (!form.contact_phone) { setError('Введите номер телефона'); return }
+    setError(''); setConfirmOpen(true)
+  }
+
+  const publish = async () => {
+    setConfirmOpen(false)
     setLoading(true); setError('')
     try {
       const payload = {
@@ -283,6 +291,41 @@ export default function NewListingPage() {
           </div>
         </div>
       </div>
+      {confirmOpen && (
+        <div onClick={() => setConfirmOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 16, padding: 22, width: '100%', maxWidth: 440, maxHeight: '90vh', overflowY: 'auto' }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 20 }}>Проверьте объявление</h3>
+            <p style={{ margin: '0 0 16px', color: '#b45309', fontSize: 14 }}>После публикации изменить его будет нельзя</p>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 12 }}>
+              {form.photos?.[0]
+                ? <img src={form.photos[0]} alt="" style={{ width: 72, height: 72, borderRadius: 10, objectFit: 'cover' }} />
+                : <div style={{ width: 72, height: 72, borderRadius: 10, background: '#f1f5f9' }} />}
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>{form.title}</div>
+                <div style={{ fontWeight: 700, color: '#F97316', marginTop: 4 }}>
+                  {form.is_negotiable ? 'Договорная' : `${Number(form.price || 0).toLocaleString('ru')} сом`}
+                </div>
+              </div>
+            </div>
+            {[
+              ['Категория', form.category],
+              ['Место', [oblasts.find(o => String(o.id) === String(form.oblast_id))?.name, form.district].filter(Boolean).join(', ')],
+              ['Фото', form.photos?.length || 'без фото'],
+              ['Имя', form.contact_name],
+            ].filter(([, v]) => v).map(([k, v]) => (
+              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 14 }}>
+                <span style={{ color: '#64748b' }}>{k}</span><b style={{ textAlign: 'right' }}>{v}</b>
+              </div>
+            ))}
+            <div style={{ background: '#FFF4EA', borderRadius: 12, padding: 14, margin: '16px 0', textAlign: 'center' }}>
+              <div style={{ color: '#64748b', fontSize: 14 }}>Покупатели будут звонить на номер</div>
+              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 4 }}>{form.contact_phone}</div>
+            </div>
+            <button onClick={publish} className="btn btn-primary" style={{ width: '100%' }}>Всё верно, опубликовать</button>
+            <button onClick={() => setConfirmOpen(false)} className="btn btn-outline" style={{ width: '100%', marginTop: 10 }}>Исправить</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

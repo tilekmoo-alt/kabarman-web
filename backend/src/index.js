@@ -4,6 +4,7 @@ const cors = require('cors')
 const rateLimit = require('express-rate-limit')
 const path = require('path')
 const pool = require('./db/pool')
+const { LEGACY_CATEGORIES } = require('./utils/categories')
 
 const providersRouter = require('./routes/providers')
 const miscRouter = require('./routes/misc')
@@ -26,6 +27,10 @@ async function runMigrations() {
     // Clicks on the kabarman.kg/app download link
     await pool.query(`CREATE TABLE IF NOT EXISTS app_link_clicks (
       id SERIAL PRIMARY KEY, src TEXT, platform TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)
+    // Move listings from old category names to current ones (old app versions still send them)
+    for (const [from, to] of Object.entries(LEGACY_CATEGORIES)) {
+      await pool.query('UPDATE listings SET category = $2 WHERE category = $1', [from, to])
+    }
     // Модерация: забаненные авторы и журнал жалоб
     await pool.query(`CREATE TABLE IF NOT EXISTS banned_phones (
       phone TEXT PRIMARY KEY, reason TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)
