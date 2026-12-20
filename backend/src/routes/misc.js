@@ -140,7 +140,7 @@ router.post('/report', async (req, res) => {
         )
         const l = r.rows[0]
         if (l) {
-          const price = l.is_negotiable ? 'Договорная' : l.price ? `${l.price} сом` : 'Бесплатно'
+          const price = l.is_negotiable ? 'Договорная' : l.price ? (l.currency === 'USD' ? `$${l.price}` : `${l.price} сом`) : 'Бесплатно'
           text =
             `${header}\n` +
             (reason ? `❗ Причина: ${reason}\n` : '') +

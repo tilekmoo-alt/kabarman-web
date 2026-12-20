@@ -20,6 +20,7 @@ async function runMigrations() {
     await pool.query(`ALTER TABLE providers ADD COLUMN IF NOT EXISTS photos JSONB DEFAULT '[]'`)
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS bumped_at TIMESTAMPTZ`)
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS contact_phone2 TEXT`)
+    await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'KGS'`)
     // App version control: the app shows an update banner (latest) or blocks old builds (min)
     await pool.query(`CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`)
     await pool.query(`INSERT INTO app_config (key, value) VALUES ('latest_version', '1.0.1'), ('min_version', '1.0.0')

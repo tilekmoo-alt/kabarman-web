@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { listingsApi } from '../utils/api'
 import styles from './MyListingsPage.module.css'
+import { fmtMoney } from '../utils/price'
 
 export default function MyListingsPage() {
   const { user, loading, login } = useAuth()
@@ -57,7 +58,7 @@ export default function MyListingsPage() {
 }
 
 function MyCard({ l, onDelete }) {
-  const price = l.is_negotiable ? 'Договорная' : l.price ? `${Number(l.price).toLocaleString('ru')} сом` : 'Бесплатно'
+  const price = l.is_negotiable ? 'Договорная' : l.price ? fmtMoney(l) : 'Бесплатно'
   const daysLeft = Math.max(0, Math.ceil((new Date(l.expires_at) - Date.now()) / 86400000))
 
   const handleDelete = async () => {

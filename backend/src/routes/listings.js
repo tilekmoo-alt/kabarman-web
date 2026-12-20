@@ -13,7 +13,7 @@ async function notifyAdminsNewListing(listingId, l) {
   const adminIds = (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean)
   if (!token || !adminIds.length) return
 
-  const priceStr = l.is_negotiable ? 'Договорная' : l.price ? `${l.price} сом` : 'Бесплатно'
+  const priceStr = l.is_negotiable ? 'Договорная' : l.price ? (l.currency === 'USD' ? `$${l.price}` : `${l.price} сом`) : 'Бесплатно'
   const text =
     `📢 <b>Новое объявление — ТезТап</b>\n\n` +
     `🏷 ${l.category}\n` +
@@ -221,8 +221,8 @@ router.post('/', async (req, res) => {
       INSERT INTO listings (
         title, description, price, is_negotiable, photos,
         category, oblast_id, district_id,
-        contact_name, contact_phone, tg_username, source, expires_at, contact_phone2
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'web', NOW() + INTERVAL '30 days', $12)
+        contact_name, contact_phone, tg_username, source, expires_at, contact_phone2, currency
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'web', NOW() + INTERVAL '30 days', $12, $13)
       RETURNING *
     `, [
       title,
@@ -236,7 +236,8 @@ router.post('/', async (req, res) => {
       contact_name || null,
       contact_phone,
       tg_username || null,
-      contact_phone2 ? String(contact_phone2).slice(0, 20) : null
+      contact_phone2 ? String(contact_phone2).slice(0, 20) : null,
+      req.body.currency === 'USD' ? 'USD' : 'KGS'
     ])
 
     const newListing = result.rows[0]

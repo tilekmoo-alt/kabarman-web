@@ -4,6 +4,7 @@ import { listingsApi } from '../utils/api'
 import { AppContext } from '../App'
 import styles from './RegisterPage.module.css'
 import listStyles from './NewListingPage.module.css'
+import { fmtMoney } from '../utils/price'
 
 const CATS = [
   { emoji: '🏠', name: 'Недвижимость' },
@@ -47,7 +48,7 @@ export default function NewListingPage() {
 
   const [form, setForm] = useState({
     category: '', oblast_id: '', district: '',
-    title: '', description: '', price: '', is_negotiable: false,
+    title: '', description: '', price: '', currency: 'KGS', is_negotiable: false,
     contact_name: '', contact_phone: '', tg_username: '',
     photos: []
   })
@@ -202,7 +203,17 @@ export default function NewListingPage() {
                     placeholder="Опишите подробнее: состояние, характеристики..." />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Цена (сом) *</label>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>Цена *</span>
+                    <span style={{ display: 'inline-flex', background: '#f1f5f9', borderRadius: 10, padding: 3 }}>
+                      {[['KGS', 'сом'], ['USD', '$']].map(([code, label]) => (
+                        <button key={code} type="button" onClick={() => set('currency', code)}
+                          style={{ border: 0, cursor: 'pointer', padding: '5px 14px', borderRadius: 8, fontWeight: 600,
+                            background: form.currency === code ? '#F97316' : 'transparent',
+                            color: form.currency === code ? '#fff' : '#475569' }}>{label}</button>
+                      ))}
+                    </span>
+                  </label>
                   <input className="form-input" type="number" value={form.price}
                     onChange={e => set('price', e.target.value)}
                     placeholder="50000" disabled={form.is_negotiable} />
@@ -303,7 +314,7 @@ export default function NewListingPage() {
               <div>
                 <div style={{ fontWeight: 700, fontSize: 16 }}>{form.title}</div>
                 <div style={{ fontWeight: 700, color: '#F97316', marginTop: 4 }}>
-                  {form.is_negotiable ? 'Договорная' : `${Number(form.price || 0).toLocaleString('ru')} сом`}
+                  {form.is_negotiable ? 'Договорная' : fmtMoney({ ...form, price: form.price || 0 })}
                 </div>
               </div>
             </div>

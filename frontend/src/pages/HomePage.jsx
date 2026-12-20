@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AppContext } from '../App'
 import { listingsApi } from '../utils/api'
 import styles from './HomePage.module.css'
+import { fmtMoney } from '../utils/price'
 
 const LISTING_CATS = [
   { emoji: '🏠', name: 'Недвижимость' },
@@ -169,7 +170,7 @@ function MiniCard({ l }) {
   const price = l.is_negotiable
     ? 'Договорная'
     : l.price
-    ? `${Number(l.price).toLocaleString('ru')} сом`
+    ? fmtMoney(l)
     : 'Бесплатно'
 
   return (

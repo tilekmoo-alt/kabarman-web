@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { listingsApi } from '../utils/api'
 import { AppContext } from '../App'
 import styles from './ListingsPage.module.css'
+import { fmtMoney } from '../utils/price'
 
 const CATS = [
   { emoji: '🏠', name: 'Недвижимость' },
@@ -36,7 +37,7 @@ function ListingCard({ l }) {
     : l.price === 0
     ? 'Бесплатно'
     : l.price
-    ? `${Number(l.price).toLocaleString('ru')} сом`
+    ? fmtMoney(l)
     : '—'
 
   const photo = l.photos?.[0]

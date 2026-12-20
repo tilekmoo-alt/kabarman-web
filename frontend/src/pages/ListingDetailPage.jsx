@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { listingsApi, reportApi } from '../utils/api'
 import styles from './ListingDetailPage.module.css'
+import { fmtMoney } from '../utils/price'
 
 export default function ListingDetailPage() {
   const { id } = useParams()
@@ -19,7 +20,7 @@ export default function ListingDetailPage() {
   const handleShare = async () => {
     const shareData = {
       title: listing.title,
-      text: `${listing.title} — ${listing.price ? Number(listing.price).toLocaleString('ru') + ' сом' : 'Договорная'}`,
+      text: `${listing.title} — ${listing.price ? fmtMoney(listing) : 'Договорная'}`,
       url: `https://kabarman.kg/listings/${listing.id}`,
     }
     try {
@@ -44,7 +45,7 @@ export default function ListingDetailPage() {
   const price = listing.is_negotiable
     ? 'Договорная'
     : listing.price
-    ? `${Number(listing.price).toLocaleString('ru')} сом`
+    ? fmtMoney(listing)
     : 'Бесплатно'
 
   const wa = `https://wa.me/${listing.contact_phone.replace(/\D/g,'')}?text=${encodeURIComponent('Здравствуйте! Вижу ваше объявление на ТезТап.')}`

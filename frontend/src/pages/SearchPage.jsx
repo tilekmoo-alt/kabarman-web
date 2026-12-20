@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { catalogApi, listingsApi, reportApi } from '../utils/api'
 import styles from './SearchPage.module.css'
+import { fmtMoney } from '../utils/price'
 
 export default function SearchPage() {
   const [params] = useSearchParams()
@@ -124,7 +125,7 @@ function ListingCard({ l }) {
   const price = l.is_negotiable
     ? 'Договорная'
     : l.price
-    ? `${Number(l.price).toLocaleString('ru')} сом`
+    ? fmtMoney(l)
     : 'Бесплатно'
 
   return (
