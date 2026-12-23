@@ -1,6 +1,6 @@
 const router = require('express').Router()
 const pool = require('../db/pool')
-const sqlLower = require('../utils/sqlLower')
+const { buildSearch } = require('../utils/search')
 const { containsBadWords, normalizePhone } = require('../utils/moderation')
 const multer = require('multer')
 const sharp = require('sharp')
@@ -63,10 +63,8 @@ router.get('/', async (req, res) => {
     if (category) { params.push(currentCategory(category)); conditions.push(`l.category = $${params.length}`) }
     if (oblast_id) { params.push(parseInt(oblast_id)); conditions.push(`l.oblast_id = $${params.length}`) }
     if (district_id) { params.push(parseInt(district_id)); conditions.push(`l.district_id = $${params.length}`) }
-    if (q) {
-      params.push(`%${q.toLowerCase()}%`)
-      conditions.push(`(${sqlLower('l.title')} LIKE $${params.length} OR ${sqlLower('l.description')} LIKE $${params.length})`)
-    }
+    const search = q ? buildSearch(q, params) : null
+    if (search) conditions.push(search.condition)
 
     const where = conditions.join(' AND ')
     params.push(parseInt(limit), parseInt(offset))
@@ -77,7 +75,7 @@ router.get('/', async (req, res) => {
       LEFT JOIN oblasts o ON l.oblast_id = o.id
       LEFT JOIN districts d ON l.district_id = d.id
       WHERE ${where}
-      ORDER BY COALESCE(l.bumped_at, l.created_at) DESC
+      ORDER BY ${search ? `${search.rank}, ` : ''}COALESCE(l.bumped_at, l.created_at) DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}
     `, params)
 
