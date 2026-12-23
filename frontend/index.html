@@ -11,6 +11,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="ТезТап" />
+  <script>
+    // On /admin the home screen icon must open the admin panel, not the site
+    if (/^\/admin(\/|$)/.test(location.pathname)) {
+      document.title = 'ТезТап: админка'
+      document.querySelector('link[rel="manifest"]').href = '/admin-manifest.json'
+      document.querySelector('link[rel="apple-touch-icon"]').href = '/admin-icon-180.png'
+      document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'ТезТап Админ'
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
