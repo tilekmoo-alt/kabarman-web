@@ -8,6 +8,7 @@ import { fmtMoney } from '../utils/price'
 const LISTING_CATS = [
   { emoji: '🏠', name: 'Недвижимость' },
   { emoji: '🚗', name: 'Авто' },
+  { emoji: '⚙️', name: 'Автозапчасти' },
   { emoji: '🚜', name: 'Спецтехника' },
   { emoji: '🏨', name: 'Гостиницы и отели' },
   { emoji: '💼', name: 'Работа' },
@@ -23,7 +24,6 @@ const LISTING_CATS = [
   { emoji: '🛋', name: 'Мебель' },
   { emoji: '🐑', name: 'Агробазар' },
   { emoji: '🏡', name: 'Все для дома' },
-  { emoji: '⛺', name: 'А-фреймы и барнхаусы' },
   { emoji: '🛍', name: 'Барахолка' },
   { emoji: '🛒', name: 'Куплю' },
   { emoji: '🎓', name: 'Образование, курсы' },
