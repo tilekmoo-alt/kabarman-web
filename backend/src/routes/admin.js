@@ -1,0 +1,294 @@
+// Admin panel API: kabarman.kg/admin. Everything except /login needs an admin token.
+const crypto = require('crypto')
+const router = require('express').Router()
+const jwt = require('jsonwebtoken')
+const rateLimit = require('express-rate-limit')
+const pool = require('../db/pool')
+const { authAdmin } = require('../middleware/auth')
+const { buildSearch } = require('../utils/search')
+const { normalizePhone } = require('../utils/moderation')
+
+const PAGE_SIZE = 30
+const PHONE9 = (column) => `RIGHT(REGEXP_REPLACE(${column}, '\\D', '', 'g'), 9)`
+// Days are counted in Kyrgyzstan time, the database works in UTC
+const LOCAL_DAY = (expr) => `(${expr}::timestamptz AT TIME ZONE 'Asia/Bishkek')::date`
+const TODAY = LOCAL_DAY('NOW()')
+const LIVE = 'l.is_active = true AND (l.expires_at IS NULL OR l.expires_at > NOW())'
+
+const handle = (fn) => async (req, res) => {
+  try {
+    await fn(req, res)
+  } catch (err) {
+    console.error('[admin]', err)
+    res.status(500).json({ error: 'Ошибка сервера' })
+  }
+}
+
+const toId = (value) => {
+  const id = Number(value)
+  return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null
+}
+
+const logAction = (req, action, target, details) =>
+  pool.query('INSERT INTO admin_log (username, action, target, details) VALUES ($1, $2, $3, $4)',
+    [req.admin.username, action, target ? String(target) : null, details ? String(details).slice(0, 500) : null])
+
+// ── Login ─────────────────────────────────────────────────
+// Two people with their own passwords: ADMIN_* and OWNER_* in Railway variables
+function accounts() {
+  const e = process.env
+  return [[e.ADMIN_USERNAME, e.ADMIN_PASSWORD], [e.OWNER_USERNAME, e.OWNER_PASSWORD]]
+    .filter(([username, password]) => username && password)
+}
+
+const hash = (s) => crypto.createHash('sha256').update(String(s)).digest()
+const same = (a, b) => crypto.timingSafeEqual(hash(a), hash(b))
+
+const loginLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { error: 'Слишком много попыток. Попробуйте через 15 минут.' },
+})
+
+router.post('/login', loginLimit, handle(async (req, res) => {
+  const username = String(req.body.username || '').trim()
+  const password = String(req.body.password || '')
+  const account = accounts().find(([u, p]) => same(u, username) && same(p, password))
+  if (!account) return res.status(401).json({ error: 'Неверный логин или пароль' })
+  const token = jwt.sign({ role: 'admin', username: account[0] }, process.env.JWT_SECRET, { expiresIn: '7d' })
+  res.json({ token, username: account[0] })
+}))
+
+router.use(authAdmin)
+
+// ── Statistics ────────────────────────────────────────────
+router.get('/stats', handle(async (req, res) => {
+  const rows = (sql) => pool.query(sql).then(r => r.rows)
+  const [totals, daily, categories, oblasts, districts, clicks, views, topViews, searches, notFound] = await Promise.all([
+    rows(`
+      SELECT COUNT(*) FILTER (WHERE ${LIVE})::int AS active,
+             COUNT(*)::int AS total,
+             COUNT(DISTINCT ${PHONE9('l.contact_phone')}) FILTER (WHERE ${LIVE})::int AS sellers,
+             COUNT(*) FILTER (WHERE ${LOCAL_DAY('l.created_at')} = ${TODAY})::int AS today,
+             COUNT(*) FILTER (WHERE ${LOCAL_DAY('l.created_at')} = ${TODAY} - 1)::int AS yesterday,
+             COUNT(*) FILTER (WHERE ${LOCAL_DAY('l.created_at')} > ${TODAY} - 7)::int AS week,
+             COUNT(*) FILTER (WHERE ${LOCAL_DAY('l.created_at')} > ${TODAY} - 30)::int AS month,
+             (SELECT COUNT(*)::int FROM banned_phones) AS banned,
+             (SELECT COUNT(*)::int FROM reports r LEFT JOIN listings t ON t.id = r.target_id AND r.type <> 'provider'
+               WHERE r.resolved_at IS NULL AND (r.type = 'provider' OR t.is_active)) AS reports
+      FROM listings l`),
+    rows(`
+      SELECT TO_CHAR(d, 'YYYY-MM-DD') AS day, COUNT(l.id)::int AS count
+      FROM GENERATE_SERIES((${TODAY} - 29)::timestamp, ${TODAY}::timestamp, '1 day') d
+      LEFT JOIN listings l ON ${LOCAL_DAY('l.created_at')} = d::date
+      GROUP BY d ORDER BY d`),
+    rows(`SELECT l.category AS name, COUNT(*)::int AS count FROM listings l WHERE ${LIVE} GROUP BY 1 ORDER BY 2 DESC, 1`),
+    rows(`SELECT COALESCE(o.name, 'Не указана') AS name, COUNT(*)::int AS count
+          FROM listings l LEFT JOIN oblasts o ON o.id = l.oblast_id WHERE ${LIVE} GROUP BY 1 ORDER BY 2 DESC, 1`),
+    rows(`SELECT d.name, COUNT(*)::int AS count
+          FROM listings l JOIN districts d ON d.id = l.district_id WHERE ${LIVE} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`),
+    rows(`SELECT COALESCE(src, 'без метки') AS src,
+                 COUNT(*) FILTER (WHERE platform = 'android')::int AS android,
+                 COUNT(*) FILTER (WHERE platform = 'ios')::int AS ios,
+                 COUNT(*) FILTER (WHERE platform NOT IN ('android', 'ios') OR platform IS NULL)::int AS other,
+                 COUNT(*)::int AS count
+          FROM app_link_clicks WHERE created_at > NOW() - INTERVAL '30 days' GROUP BY 1 ORDER BY 5 DESC LIMIT 10`),
+    rows(`SELECT COALESCE(SUM(count) FILTER (WHERE day = ${TODAY}), 0)::int AS today,
+                 COALESCE(SUM(count) FILTER (WHERE day > ${TODAY} - 7), 0)::int AS week,
+                 COALESCE(SUM(count), 0)::int AS month,
+                 (SELECT TO_CHAR(MIN(day), 'YYYY-MM-DD') FROM listing_views) AS since
+          FROM listing_views WHERE day > ${TODAY} - 30`),
+    rows(`SELECT l.id, l.title, l.category, SUM(v.count)::int AS count
+          FROM listing_views v JOIN listings l ON l.id = v.listing_id
+          WHERE v.day > ${TODAY} - 30 GROUP BY l.id ORDER BY 4 DESC LIMIT 10`),
+    rows(`SELECT q AS name, COUNT(*)::int AS count FROM search_log
+          WHERE created_at > NOW() - INTERVAL '30 days' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15`),
+    rows(`SELECT q AS name, COUNT(*)::int AS count FROM search_log
+          WHERE created_at > NOW() - INTERVAL '30 days' AND found = 0 GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15`),
+  ])
+  res.json({
+    ...totals[0], daily, categories, oblasts, districts, clicks,
+    views: views[0], top_views: topViews, searches, not_found: notFound,
+  })
+}))
+
+// ── Listings ──────────────────────────────────────────────
+const STATUS = {
+  active: LIVE,
+  expired: 'l.is_active = true AND l.expires_at <= NOW()',
+  hidden: 'l.is_active = false',
+  all: 'true',
+}
+
+router.get('/listings', handle(async (req, res) => {
+  const { category } = req.query
+  const q = String(req.query.q || '').trim()
+  const page = Math.max(1, parseInt(req.query.page) || 1)
+  const params = []
+  const conditions = [STATUS[req.query.status] || STATUS.active]
+  let order = ''
+
+  if (category) { params.push(String(category)); conditions.push(`l.category = $${params.length}`) }
+  if (/^#\d+$/.test(q)) {
+    params.push(toId(q.slice(1)) || 0)
+    conditions.push(`l.id = $${params.length}`)
+  } else if (/^[\d\s()+-]+$/.test(q) && q.replace(/\D/g, '').length >= 4) {
+    params.push(`%${q.replace(/\D/g, '').replace(/^(996|0)/, '')}%`)
+    const like = `LIKE $${params.length}`
+    conditions.push(`(REGEXP_REPLACE(l.contact_phone, '\\D', '', 'g') ${like}
+      OR REGEXP_REPLACE(COALESCE(l.contact_phone2, ''), '\\D', '', 'g') ${like})`)
+  } else if (q) {
+    const search = buildSearch(q, params)
+    if (search) { conditions.push(search.condition); order = `${search.rank}, ` }
+  }
+
+  const where = conditions.join(' AND ')
+  const total = await pool.query(`SELECT COUNT(*)::int AS n FROM listings l WHERE ${where}`, params)
+  const result = await pool.query(`
+    SELECT l.*, o.name AS oblast_name, d.name AS district_name,
+           (l.expires_at <= NOW()) AS is_expired,
+           (SELECT COALESCE(SUM(count), 0)::int FROM listing_views v WHERE v.listing_id = l.id) AS views,
+           (SELECT COUNT(*)::int FROM reports r WHERE r.target_id = l.id AND r.type <> 'provider') AS reports
+    FROM listings l
+    LEFT JOIN oblasts o ON o.id = l.oblast_id
+    LEFT JOIN districts d ON d.id = l.district_id
+    WHERE ${where}
+    ORDER BY ${order}COALESCE(l.bumped_at, l.created_at) DESC, l.id DESC
+    LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, params)
+  res.json({ listings: result.rows, total: total.rows[0].n, page, pages: Math.ceil(total.rows[0].n / PAGE_SIZE) })
+}))
+
+router.patch('/listings/:id', handle(async (req, res) => {
+  const id = toId(req.params.id)
+  const b = req.body
+  const text = (v, max) => String(v || '').trim().slice(0, max) || null
+  const title = text(b.title, 200)
+  const category = text(b.category, 100)
+  const phone = text(b.contact_phone, 20)
+  if (!id || !title || !category || !phone) {
+    return res.status(400).json({ error: 'Название, категория и телефон обязательны' })
+  }
+  const price = b.price === '' || b.price == null ? null : Number(b.price)
+  if (price !== null && (!Number.isInteger(price) || price < 0 || price > 2147483647)) {
+    return res.status(400).json({ error: 'Цена должна быть целым числом' })
+  }
+  const result = await pool.query(`
+    UPDATE listings SET title = $2, description = $3, category = $4, price = $5, is_negotiable = $6,
+      currency = $7, contact_name = $8, contact_phone = $9, contact_phone2 = $10
+    WHERE id = $1 RETURNING *`,
+    [id, title, text(b.description, 5000), category, price, b.is_negotiable === true,
+      b.currency === 'USD' ? 'USD' : 'KGS', text(b.contact_name, 100), phone, text(b.contact_phone2, 20)])
+  if (!result.rows.length) return res.status(404).json({ error: 'Не найдено' })
+  await logAction(req, 'Исправил объявление', `#${id}`, title)
+  res.json(result.rows[0])
+}))
+
+const LISTING_ACTIONS = {
+  hide: ['Скрыл объявление', 'is_active = false'],
+  // A hidden listing may have expired meanwhile: give it a new term, otherwise it stays invisible
+  restore: ['Вернул объявление', `is_active = true,
+    expires_at = CASE WHEN expires_at <= NOW() THEN NOW() + INTERVAL '30 days' ELSE expires_at END`],
+  bump: ['Поднял объявление', 'bumped_at = NOW()'],
+  extend: ['Продлил на 30 дней', `expires_at = NOW() + INTERVAL '30 days'`],
+}
+
+router.post('/listings/:id/:action', handle(async (req, res) => {
+  const id = toId(req.params.id)
+  const action = Object.hasOwn(LISTING_ACTIONS, req.params.action) && LISTING_ACTIONS[req.params.action]
+  if (!id || !action) return res.status(404).json({ error: 'Не найдено' })
+  const result = await pool.query(`UPDATE listings SET ${action[1]} WHERE id = $1
+    RETURNING *, (expires_at <= NOW()) AS is_expired`, [id])
+  if (!result.rows.length) return res.status(404).json({ error: 'Не найдено' })
+  await logAction(req, action[0], `#${id}`, result.rows[0].title)
+  res.json(result.rows[0])
+}))
+
+// ── Reports ───────────────────────────────────────────────
+// Reports on listings already hidden (for example, from the Telegram bot) are not shown as open
+router.get('/reports', handle(async (req, res) => {
+  const result = await pool.query(`
+    SELECT r.id, r.type, r.target_id, r.reason, r.created_at,
+           l.title, l.description, l.category, l.contact_phone, l.photos
+    FROM reports r
+    LEFT JOIN listings l ON l.id = r.target_id AND r.type <> 'provider'
+    WHERE r.resolved_at IS NULL AND (r.type = 'provider' OR l.is_active)
+    ORDER BY r.created_at DESC LIMIT 100`)
+  res.json(result.rows)
+}))
+
+router.post('/reports/:id/:action', handle(async (req, res) => {
+  const id = toId(req.params.id)
+  const { action } = req.params
+  if (!id || !['hide', 'dismiss'].includes(action)) return res.status(404).json({ error: 'Не найдено' })
+  const found = await pool.query('SELECT type, target_id FROM reports WHERE id = $1', [id])
+  if (!found.rows.length) return res.status(404).json({ error: 'Не найдено' })
+  const { type, target_id: target } = found.rows[0]
+  if (action === 'hide') {
+    if (type === 'provider') return res.status(400).json({ error: 'Это жалоба не на объявление' })
+    await pool.query('UPDATE listings SET is_active = false WHERE id = $1', [target])
+    await pool.query(`UPDATE reports SET resolved_at = NOW(), resolved_by = $2
+      WHERE target_id = $1 AND type <> 'provider' AND resolved_at IS NULL`, [target, req.admin.username])
+  } else {
+    await pool.query('UPDATE reports SET resolved_at = NOW(), resolved_by = $2 WHERE id = $1', [id, req.admin.username])
+  }
+  await logAction(req, action === 'hide' ? 'Скрыл по жалобе' : 'Отклонил жалобу', `#${target}`)
+  res.json({ ok: true })
+}))
+
+// ── Banned phones ─────────────────────────────────────────
+router.get('/bans', handle(async (req, res) => {
+  const result = await pool.query('SELECT phone, reason, created_at FROM banned_phones ORDER BY created_at DESC')
+  res.json(result.rows)
+}))
+
+router.post('/bans', handle(async (req, res) => {
+  const phone = normalizePhone(req.body.phone)
+  if (phone.length !== 9) return res.status(400).json({ error: 'Введите номер полностью, например 0555 123456' })
+  const reason = String(req.body.reason || '').trim().slice(0, 200) || null
+  await pool.query(`INSERT INTO banned_phones (phone, reason) VALUES ($1, $2)
+    ON CONFLICT (phone) DO UPDATE SET reason = EXCLUDED.reason`, [phone, reason])
+  const hidden = await pool.query(
+    `UPDATE listings SET is_active = false WHERE is_active = true AND ${PHONE9('contact_phone')} = $1`, [phone])
+  await logAction(req, 'Заблокировал номер', `0${phone}`, `Скрыто объявлений: ${hidden.rowCount}${reason ? `. ${reason}` : ''}`)
+  res.json({ ok: true, hidden: hidden.rowCount })
+}))
+
+router.delete('/bans/:phone', handle(async (req, res) => {
+  const phone = normalizePhone(req.params.phone)
+  const result = await pool.query('DELETE FROM banned_phones WHERE phone = $1', [phone])
+  if (!result.rowCount) return res.status(404).json({ error: 'Не найдено' })
+  await logAction(req, 'Разблокировал номер', `0${phone}`)
+  res.json({ ok: true })
+}))
+
+// ── App versions ──────────────────────────────────────────
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
+const versionNumber = (v) => v.split('.').reduce((n, part) => n * 10000 + Number(part), 0)
+
+router.get('/settings', handle(async (req, res) => {
+  const result = await pool.query(`SELECT key, value FROM app_config WHERE key IN ('latest_version', 'min_version')`)
+  res.json(Object.fromEntries(result.rows.map(r => [r.key, r.value])))
+}))
+
+router.put('/settings', handle(async (req, res) => {
+  const latest = String(req.body.latest_version || '').trim()
+  const min = String(req.body.min_version || '').trim()
+  if (!VERSION.test(latest) || !VERSION.test(min)) {
+    return res.status(400).json({ error: 'Версия пишется так: 1.0.5' })
+  }
+  if (versionNumber(min) > versionNumber(latest)) {
+    return res.status(400).json({ error: 'Минимальная версия не может быть новее последней' })
+  }
+  await pool.query(`INSERT INTO app_config (key, value) VALUES ('latest_version', $1), ('min_version', $2)
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [latest, min])
+  await logAction(req, 'Изменил версии приложения', null, `Последняя ${latest}, минимальная ${min}`)
+  res.json({ latest_version: latest, min_version: min })
+}))
+
+// ── Log ───────────────────────────────────────────────────
+router.get('/log', handle(async (req, res) => {
+  const result = await pool.query('SELECT * FROM admin_log ORDER BY id DESC LIMIT 200')
+  res.json(result.rows)
+}))
+
+module.exports = router

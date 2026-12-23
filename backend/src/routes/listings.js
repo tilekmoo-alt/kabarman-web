@@ -7,6 +7,7 @@ const sharp = require('sharp')
 const { uploadToR2 } = require('../utils/r2')
 const authUser = require('../middleware/authUser')
 const { currentCategory } = require('../utils/categories')
+const { countView, logSearch } = require('../utils/counters')
 
 async function notifyAdminsNewListing(listingId, l) {
   const token = process.env.BOT_TOKEN
@@ -82,6 +83,8 @@ router.get('/', async (req, res) => {
     const countResult = await pool.query(`
       SELECT COUNT(*) FROM listings l WHERE ${where}
     `, params.slice(0, -2))
+
+    if (q && parseInt(page) === 1) logSearch(req, q, parseInt(countResult.rows[0].count))
 
     res.json({
       listings: result.rows,
@@ -175,6 +178,7 @@ router.get('/:id', async (req, res) => {
       WHERE l.id = $1 AND l.is_active = true
     `, [req.params.id])
     if (!result.rows.length) return res.status(404).json({ error: 'Не найдено' })
+    countView(req, result.rows[0].id)
     res.json(result.rows[0])
   } catch (err) {
     res.status(500).json({ error: 'Ошибка сервера' })
@@ -241,22 +245,6 @@ router.post('/', async (req, res) => {
     const newListing = result.rows[0]
     notifyAdminsNewListing(newListing.id, req.body).catch(() => {})
     res.status(201).json(newListing)
-  } catch (err) {
-    console.error(err)
-    res.status(500).json({ error: 'Ошибка сервера' })
-  }
-})
-
-// POST /api/listings/:id/bump — поднять объявление (admin)
-const { authAdmin } = require('../middleware/auth')
-router.post('/:id/bump', authAdmin, async (req, res) => {
-  try {
-    const result = await pool.query(
-      'UPDATE listings SET bumped_at = NOW() WHERE id = $1 AND is_active = true RETURNING id',
-      [req.params.id]
-    )
-    if (!result.rows.length) return res.status(404).json({ error: 'Не найдено' })
-    res.json({ ok: true })
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Ошибка сервера' })

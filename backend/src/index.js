@@ -11,6 +11,7 @@ const miscRouter = require('./routes/misc')
 const listingsRouter = require('./routes/listings')
 const authRouter = require('./routes/auth')
 const appLinkRouter = require('./routes/applink')
+const adminRouter = require('./routes/admin')
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -38,6 +39,17 @@ async function runMigrations() {
     await pool.query(`CREATE TABLE IF NOT EXISTS reports (
       id SERIAL PRIMARY KEY, type TEXT NOT NULL, target_id INTEGER NOT NULL,
       reason TEXT, created_at TIMESTAMPTZ DEFAULT NOW())`)
+    // Admin panel: handled reports, counters and the log of actions
+    await pool.query(`ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ`)
+    await pool.query(`ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolved_by TEXT`)
+    await pool.query(`CREATE TABLE IF NOT EXISTS listing_views (
+      listing_id INTEGER NOT NULL, day DATE NOT NULL, count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (listing_id, day))`)
+    await pool.query(`CREATE TABLE IF NOT EXISTS search_log (
+      id SERIAL PRIMARY KEY, q TEXT NOT NULL, found INTEGER NOT NULL, created_at TIMESTAMPTZ DEFAULT NOW())`)
+    await pool.query(`CREATE TABLE IF NOT EXISTS admin_log (
+      id SERIAL PRIMARY KEY, username TEXT, action TEXT NOT NULL, target TEXT, details TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW())`)
     await pool.query(`
       INSERT INTO categories (name, emoji, is_active, sort_order)
       SELECT 'Попутка', '🚌', true, 99
@@ -65,6 +77,7 @@ app.use(['/api/listings', '/api/report'], writeLimit)
 app.use('/api/providers', providersRouter)
 app.use('/api/listings', listingsRouter)
 app.use('/api/auth', authRouter)
+app.use('/api/admin', adminRouter)
 app.use('/api', miscRouter)
 
 app.use('/app', appLinkRouter)

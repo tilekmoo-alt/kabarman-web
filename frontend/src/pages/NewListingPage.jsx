@@ -6,7 +6,7 @@ import styles from './RegisterPage.module.css'
 import listStyles from './NewListingPage.module.css'
 import { fmtMoney } from '../utils/price'
 
-const CATS = [
+export const CATS = [
   { emoji: '🏠', name: 'Недвижимость' },
   { emoji: '🚗', name: 'Авто' },
   { emoji: '⚙️', name: 'Автозапчасти' },

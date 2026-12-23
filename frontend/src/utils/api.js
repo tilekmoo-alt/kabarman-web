@@ -34,14 +34,19 @@ export const listingsApi = {
 }
 
 export const adminApi = {
-  login:        (data)    => api.post('/admin/login', data),
-  getStats:     ()        => api.get('/admin/stats'),
-  getPending:   ()        => api.get('/admin/pending'),
-  approve:      (id)      => api.patch(`/providers/${id}/approve`),
-  reject:       (id)      => api.patch(`/providers/${id}/reject`),
-  delete:       (id)      => api.delete(`/providers/${id}`),
-  getListings:  (params)  => api.get('/listings', { params }),
-  bumpListing:  (id)      => api.post(`/listings/${id}/bump`)
+  login:         (data)         => api.post('/admin/login', data),
+  getStats:      ()             => api.get('/admin/stats'),
+  getListings:   (params)       => api.get('/admin/listings', { params }),
+  updateListing: (id, data)     => api.patch(`/admin/listings/${id}`, data),
+  listingAction: (id, action)   => api.post(`/admin/listings/${id}/${action}`),
+  getReports:    ()             => api.get('/admin/reports'),
+  reportAction:  (id, action)   => api.post(`/admin/reports/${id}/${action}`),
+  getBans:       ()             => api.get('/admin/bans'),
+  addBan:        (data)         => api.post('/admin/bans', data),
+  removeBan:     (phone)        => api.delete(`/admin/bans/${phone}`),
+  getSettings:   ()             => api.get('/admin/settings'),
+  saveSettings:  (data)         => api.put('/admin/settings', data),
+  getLog:        ()             => api.get('/admin/log')
 }
 
 export const reportApi = {
