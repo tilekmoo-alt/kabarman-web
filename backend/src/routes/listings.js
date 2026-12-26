@@ -5,7 +5,8 @@ const { containsBadWords, normalizePhone } = require('../utils/moderation')
 const multer = require('multer')
 const sharp = require('sharp')
 const { uploadToR2 } = require('../utils/r2')
-const authUser = require('../middleware/authUser')
+const { optionalUser } = require('../middleware/authUser')
+const { phoneSql } = require('../utils/phone')
 const { currentCategory } = require('../utils/categories')
 const { countView, logSearch } = require('../utils/counters')
 
@@ -136,42 +137,12 @@ router.post('/photos', upload.array('photos', 5), async (req, res) => {
   }
 })
 
-// GET /api/listings/mine — мои объявления
-router.get('/mine', authUser, async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT l.*, o.name AS oblast_name, d.name AS district_name
-      FROM listings l
-      LEFT JOIN oblasts o ON l.oblast_id = o.id
-      LEFT JOIN districts d ON l.district_id = d.id
-      WHERE l.user_id = $1 AND l.is_active = true
-      ORDER BY l.created_at DESC
-    `, [req.user.id])
-    res.json(result.rows)
-  } catch (err) {
-    res.status(500).json({ error: 'Ошибка сервера' })
-  }
-})
-
-// DELETE /api/listings/:id/mine — удалить своё объявление
-router.delete('/:id/mine', authUser, async (req, res) => {
-  try {
-    const result = await pool.query(
-      `UPDATE listings SET is_active = false WHERE id = $1 AND user_id = $2 RETURNING id`,
-      [req.params.id, req.user.id]
-    )
-    if (!result.rows.length) return res.status(404).json({ error: 'Не найдено' })
-    res.json({ ok: true })
-  } catch (err) {
-    res.status(500).json({ error: 'Ошибка сервера' })
-  }
-})
-
 // GET /api/listings/:id
 router.get('/:id', async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT l.*, o.name AS oblast_name, d.name AS district_name
+      SELECT l.*, o.name AS oblast_name, d.name AS district_name,
+             EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id AND u.phone = ${phoneSql('l.contact_phone')}) AS phone_verified
       FROM listings l
       LEFT JOIN oblasts o ON l.oblast_id = o.id
       LEFT JOIN districts d ON l.district_id = d.id
@@ -186,7 +157,8 @@ router.get('/:id', async (req, res) => {
 })
 
 // POST /api/listings — создать объявление
-router.post('/', async (req, res) => {
+// Signed in or not: older versions of the app have no accounts
+router.post('/', optionalUser, async (req, res) => {
   try {
     const {
       title, description, price, is_negotiable,
@@ -223,8 +195,8 @@ router.post('/', async (req, res) => {
       INSERT INTO listings (
         title, description, price, is_negotiable, photos,
         category, oblast_id, district_id,
-        contact_name, contact_phone, tg_username, source, expires_at, contact_phone2, currency
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'web', NOW() + INTERVAL '30 days', $12, $13)
+        contact_name, contact_phone, tg_username, source, expires_at, contact_phone2, currency, user_id
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'web', NOW() + INTERVAL '30 days', $12, $13, $14)
       RETURNING *
     `, [
       title,
@@ -239,7 +211,8 @@ router.post('/', async (req, res) => {
       contact_phone,
       tg_username || null,
       contact_phone2 ? String(contact_phone2).slice(0, 20) : null,
-      req.body.currency === 'USD' ? 'USD' : 'KGS'
+      req.body.currency === 'USD' ? 'USD' : 'KGS',
+      req.user?.id || null
     ])
 
     const newListing = result.rows[0]

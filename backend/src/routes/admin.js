@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit')
 const pool = require('../db/pool')
 const { authAdmin } = require('../middleware/auth')
 const { buildSearch } = require('../utils/search')
+const sqlLower = require('../utils/sqlLower')
 const { normalizePhone } = require('../utils/moderation')
 
 const PAGE_SIZE = 30
@@ -77,6 +78,8 @@ router.get('/stats', handle(async (req, res) => {
              COUNT(*) FILTER (WHERE ${LOCAL_DAY('l.created_at')} = ${TODAY} - 1)::int AS yesterday,
              COUNT(*) FILTER (WHERE ${LOCAL_DAY('l.created_at')} > ${TODAY} - 7)::int AS week,
              COUNT(*) FILTER (WHERE ${LOCAL_DAY('l.created_at')} > ${TODAY} - 30)::int AS month,
+             (SELECT COUNT(*)::int FROM users) AS users,
+             (SELECT COUNT(*)::int FROM users WHERE ${LOCAL_DAY('created_at')} = ${TODAY}) AS users_today,
              (SELECT COUNT(*)::int FROM banned_phones) AS banned,
              (SELECT COUNT(*)::int FROM reports r LEFT JOIN listings t ON t.id = r.target_id AND r.type <> 'provider'
                WHERE r.resolved_at IS NULL AND (r.type = 'provider' OR t.is_active)) AS reports
@@ -188,9 +191,9 @@ router.patch('/listings/:id', handle(async (req, res) => {
 }))
 
 const LISTING_ACTIONS = {
-  hide: ['Скрыл объявление', 'is_active = false'],
+  hide: ['Скрыл объявление', `is_active = false, hidden_by = 'admin'`],
   // A hidden listing may have expired meanwhile: give it a new term, otherwise it stays invisible
-  restore: ['Вернул объявление', `is_active = true,
+  restore: ['Вернул объявление', `is_active = true, hidden_by = NULL,
     expires_at = CASE WHEN expires_at <= NOW() THEN NOW() + INTERVAL '30 days' ELSE expires_at END`],
   bump: ['Поднял объявление', 'bumped_at = NOW()'],
   extend: ['Продлил на 30 дней', `expires_at = NOW() + INTERVAL '30 days'`],
@@ -200,7 +203,8 @@ router.post('/listings/:id/:action', handle(async (req, res) => {
   const id = toId(req.params.id)
   const action = Object.hasOwn(LISTING_ACTIONS, req.params.action) && LISTING_ACTIONS[req.params.action]
   if (!id || !action) return res.status(404).json({ error: 'Не найдено' })
-  const result = await pool.query(`UPDATE listings SET ${action[1]} WHERE id = $1
+  // What the owner has deleted is not brought back
+  const result = await pool.query(`UPDATE listings SET ${action[1]} WHERE id = $1 AND hidden_by IS DISTINCT FROM 'deleted'
     RETURNING *, (expires_at <= NOW()) AS is_expired`, [id])
   if (!result.rows.length) return res.status(404).json({ error: 'Не найдено' })
   await logAction(req, action[0], `#${id}`, result.rows[0].title)
@@ -229,7 +233,7 @@ router.post('/reports/:id/:action', handle(async (req, res) => {
   const { type, target_id: target } = found.rows[0]
   if (action === 'hide') {
     if (type === 'provider') return res.status(400).json({ error: 'Это жалоба не на объявление' })
-    await pool.query('UPDATE listings SET is_active = false WHERE id = $1', [target])
+    await pool.query(`UPDATE listings SET is_active = false, hidden_by = 'admin' WHERE id = $1`, [target])
     await pool.query(`UPDATE reports SET resolved_at = NOW(), resolved_by = $2
       WHERE target_id = $1 AND type <> 'provider' AND resolved_at IS NULL`, [target, req.admin.username])
   } else {
@@ -240,6 +244,15 @@ router.post('/reports/:id/:action', handle(async (req, res) => {
 }))
 
 // ── Banned phones ─────────────────────────────────────────
+// Bans the number and hides its listings. Returns how many were hidden
+async function banPhone(phone9, reason) {
+  await pool.query(`INSERT INTO banned_phones (phone, reason) VALUES ($1, $2)
+    ON CONFLICT (phone) DO UPDATE SET reason = EXCLUDED.reason`, [phone9, reason])
+  const hidden = await pool.query(`UPDATE listings SET is_active = false, hidden_by = 'admin'
+    WHERE is_active = true AND ${PHONE9('contact_phone')} = $1`, [phone9])
+  return hidden.rowCount
+}
+
 router.get('/bans', handle(async (req, res) => {
   const result = await pool.query('SELECT phone, reason, created_at FROM banned_phones ORDER BY created_at DESC')
   res.json(result.rows)
@@ -249,12 +262,9 @@ router.post('/bans', handle(async (req, res) => {
   const phone = normalizePhone(req.body.phone)
   if (phone.length !== 9) return res.status(400).json({ error: 'Введите номер полностью, например 0555 123456' })
   const reason = String(req.body.reason || '').trim().slice(0, 200) || null
-  await pool.query(`INSERT INTO banned_phones (phone, reason) VALUES ($1, $2)
-    ON CONFLICT (phone) DO UPDATE SET reason = EXCLUDED.reason`, [phone, reason])
-  const hidden = await pool.query(
-    `UPDATE listings SET is_active = false WHERE is_active = true AND ${PHONE9('contact_phone')} = $1`, [phone])
-  await logAction(req, 'Заблокировал номер', `0${phone}`, `Скрыто объявлений: ${hidden.rowCount}${reason ? `. ${reason}` : ''}`)
-  res.json({ ok: true, hidden: hidden.rowCount })
+  const hidden = await banPhone(phone, reason)
+  await logAction(req, 'Заблокировал номер', `0${phone}`, `Скрыто объявлений: ${hidden}${reason ? `. ${reason}` : ''}`)
+  res.json({ ok: true, hidden })
 }))
 
 router.delete('/bans/:phone', handle(async (req, res) => {
@@ -263,6 +273,54 @@ router.delete('/bans/:phone', handle(async (req, res) => {
   if (!result.rowCount) return res.status(404).json({ error: 'Не найдено' })
   await logAction(req, 'Разблокировал номер', `0${phone}`)
   res.json({ ok: true })
+}))
+
+// ── Users ─────────────────────────────────────────────────
+router.get('/users', handle(async (req, res) => {
+  const q = String(req.query.q || '').trim()
+  const digits = q.replace(/\D/g, '').replace(/^(996|0)/, '')
+  const page = Math.max(1, parseInt(req.query.page) || 1)
+  const params = []
+  let where = 'true'
+  if (q) {
+    params.push(`%${q.toLowerCase()}%`)
+    where = `(${sqlLower(`COALESCE(u.name, '')`)} LIKE $1 OR LOWER(COALESCE(u.email, '')) LIKE $1`
+    if (digits.length >= 4) { params.push(`%${digits}%`); where += ' OR u.phone LIKE $2' }
+    where += ')'
+  }
+  const total = await pool.query(`SELECT COUNT(*)::int AS n FROM users u WHERE ${where}`, params)
+  const result = await pool.query(`
+    SELECT u.id, u.name, u.email, u.phone, u.created_at, u.last_login_at, u.blocked_at,
+           u.google_id IS NOT NULL AS google, u.apple_id IS NOT NULL AS apple, u.tg_id IS NOT NULL AS telegram,
+           (SELECT COUNT(*)::int FROM listings l WHERE l.user_id = u.id) AS listings,
+           (SELECT COUNT(*)::int FROM listings l WHERE l.user_id = u.id AND ${LIVE}) AS active
+    FROM users u WHERE ${where}
+    ORDER BY u.created_at DESC, u.id DESC
+    LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, params)
+  res.json({ users: result.rows, total: total.rows[0].n, page, pages: Math.ceil(total.rows[0].n / PAGE_SIZE) })
+}))
+
+// Blocking an account also bans its confirmed number, otherwise the person would post from an old version of the app
+router.post('/users/:id/:action', handle(async (req, res) => {
+  const id = toId(req.params.id)
+  const { action } = req.params
+  if (!id || !['block', 'unblock'].includes(action)) return res.status(404).json({ error: 'Не найдено' })
+  const user = (await pool.query(`UPDATE users SET blocked_at = ${action === 'block' ? 'NOW()' : 'NULL'}
+    WHERE id = $1 RETURNING id, name, phone`, [id])).rows[0]
+  if (!user) return res.status(404).json({ error: 'Не найдено' })
+  const phone9 = normalizePhone(user.phone)
+  let hidden = 0
+  if (action === 'block') {
+    const own = await pool.query(`UPDATE listings SET is_active = false, hidden_by = 'admin'
+      WHERE user_id = $1 AND is_active = true`, [id])
+    hidden = own.rowCount
+    if (phone9.length === 9) hidden += await banPhone(phone9, `Пользователь #${id}`)
+  } else if (phone9.length === 9) {
+    await pool.query('DELETE FROM banned_phones WHERE phone = $1', [phone9])
+  }
+  await logAction(req, action === 'block' ? 'Заблокировал пользователя' : 'Разблокировал пользователя', `#${id}`,
+    [user.name, action === 'block' && `Скрыто объявлений: ${hidden}`].filter(Boolean).join('. '))
+  res.json({ ok: true, hidden })
 }))
 
 // ── App versions ──────────────────────────────────────────

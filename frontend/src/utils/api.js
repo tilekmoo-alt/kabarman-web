@@ -25,8 +25,8 @@ export const listingsApi = {
   getOne:       (id)        => api.get(`/listings/${id}`),
   getCategories:()          => api.get('/listings/categories'),
   create:       (data)      => api.post('/listings', data),
-  getMine:      ()          => api.get('/listings/mine'),
-  deleteMine:   (id)        => api.delete(`/listings/${id}/mine`),
+  getMine:      ()          => api.get('/me/listings'),
+  deleteMine:   (id)        => api.post(`/me/listings/${id}/delete`),
   uploadPhotos: (formData)  => api.post('/listings/photos', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60000
@@ -44,6 +44,8 @@ export const adminApi = {
   getBans:       ()             => api.get('/admin/bans'),
   addBan:        (data)         => api.post('/admin/bans', data),
   removeBan:     (phone)        => api.delete(`/admin/bans/${phone}`),
+  getUsers:      (params)       => api.get('/admin/users', { params }),
+  userAction:    (id, action)   => api.post(`/admin/users/${id}/${action}`),
   getSettings:   ()             => api.get('/admin/settings'),
   saveSettings:  (data)         => api.put('/admin/settings', data),
   getLog:        ()             => api.get('/admin/log')

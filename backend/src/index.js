@@ -12,6 +12,8 @@ const listingsRouter = require('./routes/listings')
 const authRouter = require('./routes/auth')
 const appLinkRouter = require('./routes/applink')
 const adminRouter = require('./routes/admin')
+const meRouter = require('./routes/me')
+const migrateAccounts = require('./db/accounts')
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -59,7 +61,7 @@ async function runMigrations() {
     console.error('Migration error:', e.message)
   }
 }
-runMigrations()
+runMigrations().then(() => migrateAccounts(pool))
 
 app.set('trust proxy', 1)
 app.use(cors({ origin: process.env.FRONTEND_URL || '*', credentials: true }))
@@ -72,11 +74,12 @@ const writeLimit = rateLimit({
   skip: req => req.method === 'GET',
   message: { error: 'Слишком много запросов. Попробуйте через час.' },
 })
-app.use(['/api/listings', '/api/report'], writeLimit)
+app.use(['/api/listings', '/api/report', '/api/me'], writeLimit)
 
 app.use('/api/providers', providersRouter)
 app.use('/api/listings', listingsRouter)
 app.use('/api/auth', authRouter)
+app.use('/api/me', meRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api', miscRouter)
 

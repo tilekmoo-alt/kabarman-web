@@ -212,6 +212,8 @@ function StatsTab() {
         <Tile value={s.week} label="За 7 дней" />
         <Tile value={s.month} label="За 30 дней" />
         <Tile value={s.sellers} label="Продавцов (по номерам)" />
+        <Tile value={s.users} label="Пользователей с аккаунтом" />
+        <Tile value={s.users_today} label="Новых аккаунтов сегодня" />
         <Tile value={s.views.today} label="Просмотров сегодня" />
         <Tile value={s.views.month} label="Просмотров за 30 дней" />
       </div>
@@ -239,6 +241,8 @@ function StatsTab() {
 
 // ── Listings ──────────────────────────────────────────────
 const STATUSES = [['active', 'Активные'], ['hidden', 'Скрытые'], ['expired', 'Срок вышел'], ['all', 'Все']]
+
+const HIDDEN = { owner: 'Снял владелец', deleted: 'Удалил владелец' }
 
 function EditForm({ listing, onSaved, onClose }) {
   const [f, setF] = useState({
@@ -370,7 +374,7 @@ function ListingsTab() {
                   {l.is_active && !l.is_expired
                     ? <a href={`/listings/${l.id}`} target="_blank" rel="noreferrer">{l.title}</a>
                     : l.title}
-                  {!l.is_active && <span className={styles.tagHidden}>Скрыто</span>}
+                  {!l.is_active && <span className={styles.tagHidden}>{HIDDEN[l.hidden_by] || 'Скрыто'}</span>}
                   {l.is_active && l.is_expired && <span className={styles.tagHidden}>Срок вышел</span>}
                 </div>
                 <div className={styles.meta}>
@@ -387,7 +391,7 @@ function ListingsTab() {
                   <button disabled={busy === l.id} onClick={() => setEditing(l)}>Исправить</button>
                   {l.is_active
                     ? <button disabled={busy === l.id} onClick={() => act(l, 'hide', `Скрыть «${l.title}»? Его можно будет вернуть.`)}>Скрыть</button>
-                    : <button disabled={busy === l.id} onClick={() => act(l, 'restore', `Вернуть «${l.title}»? Его снова увидят все.`)}>Вернуть</button>}
+                    : l.hidden_by !== 'deleted' && <button disabled={busy === l.id} onClick={() => act(l, 'restore', `Вернуть «${l.title}»? Его снова увидят все.`)}>Вернуть</button>}
                   {l.is_active && !l.is_expired && <button disabled={busy === l.id} onClick={() => act(l, 'bump', `Поднять «${l.title}» на первое место в списке?`)}>Поднять</button>}
                   {l.is_active && <button disabled={busy === l.id}
                     onClick={() => act(l, 'extend', `Продлить «${l.title}» на 30 дней, считая с сегодня?`)}>Продлить</button>}
@@ -454,6 +458,76 @@ function ReportsTab({ onChange }) {
       </div>
     </article>
   ))
+}
+
+// ── Users ─────────────────────────────────────────────────
+function UsersTab() {
+  const [input, setInput] = useState('')
+  const [filter, setFilter] = useState({ q: '', page: 1 })
+  const load = useCallback(() => adminApi.getUsers(filter), [filter])
+  const { data, error, reload } = useLoad(load)
+  const [busy, setBusy] = useState(null)
+
+  const act = async (u, action) => {
+    const name = u.name || `#${u.id}`
+    if (!window.confirm(action === 'block'
+      ? `Заблокировать пользователя «${name}»? Все его объявления будут скрыты, войти и подать новые он не сможет.`
+      : `Разблокировать «${name}»? Скрытые объявления сами не вернутся.`)) return
+    setBusy(u.id)
+    try {
+      await adminApi.userAction(u.id, action)
+      await reload()
+    } catch (e) { alert(errorText(e)) } finally { setBusy(null) }
+  }
+
+  return (
+    <>
+      <form className={styles.filters} onSubmit={e => { e.preventDefault(); setFilter({ q: input.trim(), page: 1 }) }}>
+        <input className="form-input" type="search" placeholder="Имя, телефон или почта" value={input}
+          onChange={e => { setInput(e.target.value); if (!e.target.value) setFilter({ q: '', page: 1 }) }} />
+        <button className="btn btn-primary btn-sm">Найти</button>
+      </form>
+      {(!data || error) ? <State error={error} reload={reload} /> : (
+        <>
+          <p className={styles.note}>Найдено: {num(data.total)}</p>
+          {data.users.length === 0 && <div className={styles.empty}>{filter.q ? 'Никого не нашли' : 'Пока никто не зарегистрировался'}</div>}
+          {data.users.map(u => (
+            <article key={u.id} className={styles.item}>
+              <div className={styles.itemBody}>
+                <div className={styles.itemTitle}>
+                  {u.name || 'Без имени'}{u.blocked_at && <span className={styles.tagHidden}>Заблокирован</span>}
+                </div>
+                <div className={styles.meta}>
+                  #{u.id} · вход: {[u.telegram && 'Telegram', u.google && 'Google', u.apple && 'Apple'].filter(Boolean).join(', ')}
+                </div>
+                <div className={styles.meta}>
+                  {u.phone ? <><a href={`tel:+${u.phone}`}>+{u.phone}</a> подтверждён</> : 'Номер не подтверждён'}
+                  {u.email && ` · ${u.email}`}
+                </div>
+                <div className={styles.meta}>
+                  Аккаунт с {date(u.created_at)} · объявлений {num(u.listings)}, активных {num(u.active)}
+                </div>
+                <div className={styles.actions}>
+                  {u.blocked_at
+                    ? <button disabled={busy === u.id} onClick={() => act(u, 'unblock')}>Разблокировать</button>
+                    : <button disabled={busy === u.id} className={styles.danger} onClick={() => act(u, 'block')}>Заблокировать</button>}
+                </div>
+              </div>
+            </article>
+          ))}
+          {data.pages > 1 && (
+            <div className={styles.pager}>
+              <button className="btn btn-outline btn-sm" disabled={data.page <= 1}
+                onClick={() => setFilter(f => ({ ...f, page: f.page - 1 }))}>Назад</button>
+              <span>{data.page} из {data.pages}</span>
+              <button className="btn btn-outline btn-sm" disabled={data.page >= data.pages}
+                onClick={() => setFilter(f => ({ ...f, page: f.page + 1 }))}>Дальше</button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
 }
 
 // ── Banned phones ─────────────────────────────────────────
@@ -549,7 +623,7 @@ function LogTab() {
 // ── Page ──────────────────────────────────────────────────
 const TABS = [
   ['stats', 'Статистика'], ['listings', 'Объявления'], ['reports', 'Жалобы'],
-  ['bans', 'Блокировки'], ['settings', 'Настройки'], ['log', 'Журнал'],
+  ['users', 'Пользователи'], ['bans', 'Блокировки'], ['settings', 'Настройки'], ['log', 'Журнал'],
 ]
 
 function Dashboard() {
@@ -581,6 +655,7 @@ function Dashboard() {
         {tab === 'stats' && <StatsTab />}
         {tab === 'listings' && <ListingsTab />}
         {tab === 'reports' && <ReportsTab onChange={countReports} />}
+        {tab === 'users' && <UsersTab />}
         {tab === 'bans' && <BansTab />}
         {tab === 'settings' && <SettingsTab />}
         {tab === 'log' && <LogTab />}
