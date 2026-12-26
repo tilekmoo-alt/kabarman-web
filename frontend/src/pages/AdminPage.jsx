@@ -51,7 +51,7 @@ const isInstalled = () => window.matchMedia('(display-mode: standalone)').matche
 const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
   || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 
-function InstallButton() {
+function InstallButton({ label = 'Установить на телефон' }) {
   const [installed, setInstalled] = useState(isInstalled)
   const [help, setHelp] = useState(false)
   useEffect(() => {
@@ -70,7 +70,7 @@ function InstallButton() {
 
   return (
     <>
-      <button type="button" className="btn btn-primary btn-sm" onClick={install}>Установить на телефон</button>
+      <button type="button" className="btn btn-primary btn-sm" onClick={install}>{label}</button>
       {help && (
         <div className={styles.modalBack} onMouseDown={e => e.target === e.currentTarget && setHelp(false)}>
           <div className={styles.modal} role="dialog" aria-label="Как установить">
@@ -126,7 +126,7 @@ function LoginForm({ onLogin }) {
             value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value }))} />
           <input className="form-input" type="password" placeholder="Пароль" autoComplete="current-password"
             value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} />
-          <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: '100%' }}>
+          <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
             {loading ? 'Вход...' : 'Войти'}
           </button>
         </form>
@@ -565,7 +565,7 @@ function Dashboard() {
       <header className={styles.dashHeader}>
         <div className={styles.dashLogo}>TEZTAP</div>
         <div className={styles.headerButtons}>
-          <InstallButton />
+          <InstallButton label="Установить" />
           <button onClick={logout} className="btn btn-outline btn-sm">Выйти</button>
         </div>
       </header>
