@@ -6,6 +6,11 @@
 .loginForm { display: flex; flex-direction: column; gap: 12px; }
 .error { background: #FEF2F2; color: #B91C1C; border-radius: 10px; padding: 10px 14px; font-size: 14px; margin: 8px 0; }
 
+/* Install button and its help */
+.loginInstall:not(:empty) { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; }
+.headerButtons { display: flex; gap: 8px; }
+.steps { margin: 12px 0 12px 20px; display: grid; gap: 8px; }
+
 /* Frame */
 .dash { min-height: 100vh; background: var(--gray-light); }
 .dashHeader { display: flex; justify-content: space-between; align-items: center; background: white; padding: 12px 16px; }

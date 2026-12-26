@@ -45,6 +45,59 @@ function State({ error, reload }) {
   )
 }
 
+// ── Install on the phone ──────────────────────────────────
+const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+// iPadOS presents itself as a Mac, but has a touch screen
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+
+function InstallButton() {
+  const [installed, setInstalled] = useState(isInstalled)
+  const [help, setHelp] = useState(false)
+  useEffect(() => {
+    const done = () => { setInstalled(true); setHelp(false) }
+    window.addEventListener('appinstalled', done)
+    return () => window.removeEventListener('appinstalled', done)
+  }, [])
+  if (installed) return null
+
+  const install = async () => {
+    const prompt = window.installPrompt
+    if (!prompt) return setHelp(true)
+    window.installPrompt = null // the browser allows using it only once
+    try { await prompt.prompt() } catch { setHelp(true) }
+  }
+
+  return (
+    <>
+      <button type="button" className="btn btn-primary btn-sm" onClick={install}>Установить на телефон</button>
+      {help && (
+        <div className={styles.modalBack} onMouseDown={e => e.target === e.currentTarget && setHelp(false)}>
+          <div className={styles.modal} role="dialog" aria-label="Как установить">
+            <h3>Как установить на телефон</h3>
+            {isApple() ? (
+              <ol className={styles.steps}>
+                <li>Откройте эту страницу в <b>Safari</b></li>
+                <li>Нажмите <b>«Поделиться»</b>: квадрат со стрелкой вверх</li>
+                <li>Прокрутите вниз и выберите <b>«На экран „Домой“»</b></li>
+                <li>Нажмите <b>«Добавить»</b></li>
+              </ol>
+            ) : (
+              <ol className={styles.steps}>
+                <li>Откройте эту страницу на телефоне в <b>Chrome</b></li>
+                <li>Нажмите меню <b>⋮</b> справа вверху</li>
+                <li>Выберите <b>«Добавить на главный экран»</b> или <b>«Установить приложение»</b></li>
+              </ol>
+            )}
+            <p className={styles.note}>Адрес страницы: kabarman.kg/admin. Если иконка «ТезТап Админ» уже есть на экране, ставить её ещё раз не нужно.</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setHelp(false)}>Понятно</button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
 function LoginForm({ onLogin }) {
   const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState('')
@@ -77,6 +130,7 @@ function LoginForm({ onLogin }) {
             {loading ? 'Вход...' : 'Войти'}
           </button>
         </form>
+        <div className={styles.loginInstall}><InstallButton /></div>
       </div>
     </div>
   )
@@ -510,7 +564,10 @@ function Dashboard() {
     <div className={styles.dash}>
       <header className={styles.dashHeader}>
         <div className={styles.dashLogo}>TEZTAP</div>
-        <button onClick={logout} className="btn btn-outline btn-sm">Выйти</button>
+        <div className={styles.headerButtons}>
+          <InstallButton />
+          <button onClick={logout} className="btn btn-outline btn-sm">Выйти</button>
+        </div>
       </header>
       <nav className={styles.tabs}>
         {TABS.map(([key, label]) => (

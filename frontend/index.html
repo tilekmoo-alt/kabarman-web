@@ -18,6 +18,11 @@
       document.querySelector('link[rel="manifest"]').href = '/admin-manifest.json'
       document.querySelector('link[rel="apple-touch-icon"]').href = '/admin-icon-180.png'
       document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'ТезТап Админ'
+      // Kept for the install button: the browser may offer this before the page is ready
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault()
+        window.installPrompt = e
+      })
     }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
