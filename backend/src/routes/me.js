@@ -6,6 +6,7 @@ const { publicUser, transaction, claimListings, cleanName } = require('../utils/
 const { containsBadWords, normalizePhone } = require('../utils/moderation')
 const { currentCategory } = require('../utils/categories')
 const { deletePhotos } = require('../utils/r2')
+const { revokeToken } = require('../utils/appleTokens')
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -57,6 +58,7 @@ router.delete('/', handle(async (req, res) => {
     const used = (await db.query('SELECT DISTINCT UNNEST(photos) AS url FROM listings WHERE photos && $1::text[]', [urls])).rows.map(r => r.url)
     return urls.filter(u => !used.includes(u))
   })
+  if (req.user.apple_refresh_token) revokeToken(req.user.apple_refresh_token).catch(e => console.error('[me] apple', e.message))
   deletePhotos(photos).catch(e => console.error('[me] photos', e.message))
   res.json({ ok: true })
 }))

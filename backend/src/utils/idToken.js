@@ -8,7 +8,11 @@ const PROVIDERS = {
   google: {
     keysUrl: 'https://www.googleapis.com/oauth2/v3/certs',
     issuer: ['https://accounts.google.com', 'accounts.google.com'],
-    audience: () => list(process.env.GOOGLE_CLIENT_ID || '', process.env.GOOGLE_CLIENT_IDS || ''),
+    // Client ids are public. These are the Web and iOS clients of the app
+    audience: () => list(
+      '745952793558-aq3e5jcljmgnjeog7kpjdus8dodf7m1o.apps.googleusercontent.com',
+      '745952793558-vqn81d7di0g4jvno7e6tgoej6sumlsql.apps.googleusercontent.com',
+      process.env.GOOGLE_CLIENT_ID || '', process.env.GOOGLE_CLIENT_IDS || ''),
   },
   apple: {
     keysUrl: 'https://appleid.apple.com/auth/keys',
@@ -36,14 +40,12 @@ async function publicKey(provider, kid) {
 // Returns the token payload, or null when the token is not valid. Throws when the provider is unreachable
 async function verifyIdToken(provider, token) {
   const { issuer, audience } = PROVIDERS[provider]
-  const allowed = audience()
-  if (!allowed.length) throw new Error(`${provider} client id is not set`)
   const kid = typeof token === 'string' && jwt.decode(token, { complete: true })?.header?.kid
   if (!kid) return null
   const key = await publicKey(provider, kid)
   if (!key) return null
   try {
-    return jwt.verify(token, key, { algorithms: ['RS256'], issuer, audience: allowed })
+    return jwt.verify(token, key, { algorithms: ['RS256'], issuer, audience: audience() })
   } catch {
     return null
   }

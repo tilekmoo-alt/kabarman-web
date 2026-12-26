@@ -67,7 +67,8 @@ async function telegramLogin(db, { tgId, phone, name, currentId }) {
     await db.query('UPDATE listings SET user_id = $1 WHERE user_id = $2', [target.id, byTg.id])
     await db.query('DELETE FROM users WHERE id = $1', [byTg.id])
     target = await one(db, `UPDATE users SET google_id = COALESCE(google_id, $2), apple_id = COALESCE(apple_id, $3),
-      email = COALESCE(email, $4) WHERE id = $1 RETURNING *`, [target.id, byTg.google_id, byTg.apple_id, byTg.email])
+      apple_refresh_token = COALESCE(apple_refresh_token, $5),
+      email = COALESCE(email, $4) WHERE id = $1 RETURNING *`, [target.id, byTg.google_id, byTg.apple_id, byTg.email, byTg.apple_refresh_token])
   }
   if (byPhone && byPhone.id !== target.id && byPhone.id !== byTg?.id) {
     // The number has moved to another person or Telegram account: take only the number and its listings

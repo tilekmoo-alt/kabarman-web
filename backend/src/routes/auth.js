@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit')
 const pool = require('../db/pool')
 const { optionalUser } = require('../middleware/authUser')
 const { verifyIdToken } = require('../utils/idToken')
+const { exchangeCode } = require('../utils/appleTokens')
 const { signToken, publicUser, transaction, socialLogin, telegramLogin } = require('../utils/accounts')
 
 const MAX_ATTEMPTS = 5
@@ -41,9 +42,16 @@ router.post('/apple', handle(async (req, res) => {
   const p = await verifyIdToken('apple', req.body.identity_token)
   if (!p) return res.status(401).json({ error: 'Apple не подтвердил вход. Попробуйте ещё раз.' })
   // Apple gives the name to the app only, and only on the first sign in
-  session(res, await socialLogin('apple_id', {
+  const user = await socialLogin('apple_id', {
     sub: p.sub, email: String(p.email_verified) === 'true' ? p.email : null, name: req.body.name,
-  }))
+  })
+  session(res, user)
+  // Kept only to cancel the sign in when the account is deleted. Never holds up the person signing in
+  if (req.body.authorization_code) {
+    exchangeCode(String(req.body.authorization_code))
+      .then(token => token && pool.query('UPDATE users SET apple_refresh_token = $2 WHERE id = $1', [user.id, token]))
+      .catch(e => console.error('[auth] apple', e.message))
+  }
 }))
 
 // ── Telegram ──────────────────────────────────────────────

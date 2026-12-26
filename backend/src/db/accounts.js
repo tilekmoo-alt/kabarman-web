@@ -6,6 +6,7 @@ module.exports = async function migrateAccounts(pool) {
       name VARCHAR(255), avatar_url TEXT, created_at TIMESTAMP DEFAULT NOW())`,
     `ALTER TABLE listings ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id)`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_id TEXT`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_refresh_token TEXT`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_id BIGINT`,
     // Full digits, set only after the owner has confirmed the number in Telegram
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT`,
