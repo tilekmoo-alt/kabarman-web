@@ -98,11 +98,11 @@ router.patch('/listings/:id', handle(async (req, res) => {
 
   const result = await pool.query(`
     UPDATE listings l SET title = $3, description = $4, category = $5, price = $6, is_negotiable = $7, currency = $8,
-      contact_name = $9, contact_phone = $10, contact_phone2 = $11, photos = $12, oblast_id = $13, district_id = $14
+      contact_name = $9, contact_phone = $10, contact_phone2 = $11, photos = $12, oblast_id = $13, district_id = $14, tg_username = $15
     WHERE l.id = $1 AND l.user_id = $2 AND l.hidden_by IS DISTINCT FROM 'deleted'
     RETURNING *, ${STATUS} AS status`,
     [toId(req.params.id), req.user.id, title, description, currentCategory(category), price, b.is_negotiable === true,
-      b.currency === 'USD' ? 'USD' : 'KGS', name, phone, phone2, photos, toId(b.oblast_id), toId(b.district_id)])
+      b.currency === 'USD' ? 'USD' : 'KGS', name, phone, phone2, photos, toId(b.oblast_id), toId(b.district_id), text(b.tg_username, 64)])
   if (!result.rows.length) return res.status(404).json({ error: 'Не найдено' })
   res.json(result.rows[0])
 }))

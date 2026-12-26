@@ -24,6 +24,10 @@ const check = (required) => async (req, res, next) => {
   }
   if (req.user?.blocked_at) return res.status(403).json({ error: 'Аккаунт заблокирован за нарушение правил.' })
   if (required && !req.user) return res.status(401).json({ error: 'Войдите в аккаунт' })
+  // The app thinks it is signed in but the account or the session is gone: say so, do not post without an owner
+  if (!req.user && jwt.decode((req.headers.authorization || '').split(' ')[1] || '')?.uid) {
+    return res.status(401).json({ error: 'Вход устарел. Войдите ещё раз.' })
+  }
   next()
 }
 
