@@ -200,6 +200,7 @@ function EditForm({ listing, onSaved, onClose }) {
 
   const save = async (e) => {
     e.preventDefault()
+    if (!window.confirm('Сохранить изменения в объявлении?')) return
     setSaving(true); setError('')
     try {
       const r = await adminApi.updateListing(listing.id, f)
@@ -267,7 +268,7 @@ function ListingsTab() {
   const change = (patch) => setFilter(f => ({ ...f, page: 1, ...patch }))
 
   const act = async (l, action, question) => {
-    if (question && !window.confirm(question)) return
+    if (!window.confirm(question)) return
     setBusy(l.id)
     try {
       await adminApi.listingAction(l.id, action)
@@ -332,10 +333,10 @@ function ListingsTab() {
                   <button disabled={busy === l.id} onClick={() => setEditing(l)}>Исправить</button>
                   {l.is_active
                     ? <button disabled={busy === l.id} onClick={() => act(l, 'hide', `Скрыть «${l.title}»? Его можно будет вернуть.`)}>Скрыть</button>
-                    : <button disabled={busy === l.id} onClick={() => act(l, 'restore')}>Вернуть</button>}
-                  {l.is_active && !l.is_expired && <button disabled={busy === l.id} onClick={() => act(l, 'bump')}>Поднять</button>}
+                    : <button disabled={busy === l.id} onClick={() => act(l, 'restore', `Вернуть «${l.title}»? Его снова увидят все.`)}>Вернуть</button>}
+                  {l.is_active && !l.is_expired && <button disabled={busy === l.id} onClick={() => act(l, 'bump', `Поднять «${l.title}» на первое место в списке?`)}>Поднять</button>}
                   {l.is_active && <button disabled={busy === l.id}
-                    onClick={() => act(l, 'extend', 'Продлить на 30 дней, считая с сегодня?')}>Продлить</button>}
+                    onClick={() => act(l, 'extend', `Продлить «${l.title}» на 30 дней, считая с сегодня?`)}>Продлить</button>}
                   <button disabled={busy === l.id} className={styles.danger} onClick={() => ban(l)}>Заблокировать номер</button>
                 </div>
               </div>
@@ -367,7 +368,10 @@ function ReportsTab({ onChange }) {
   if (!data || error) return <State error={error} reload={reload} />
 
   const act = async (r, action) => {
-    if (action === 'hide' && !window.confirm(`Скрыть «${r.title}»? Его можно будет вернуть.`)) return
+    const question = action === 'hide'
+      ? `Скрыть «${r.title}»? Его можно будет вернуть.`
+      : 'Отклонить жалобу? Объявление останется, а жалоба исчезнет из списка.'
+    if (!window.confirm(question)) return
     setBusy(r.id)
     try {
       await adminApi.reportAction(r.id, action)

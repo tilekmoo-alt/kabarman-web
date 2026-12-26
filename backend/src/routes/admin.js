@@ -34,10 +34,14 @@ const logAction = (req, action, target, details) =>
     [req.admin.username, action, target ? String(target) : null, details ? String(details).slice(0, 500) : null])
 
 // ── Login ─────────────────────────────────────────────────
-// Two people with their own passwords: ADMIN_* and OWNER_* in Railway variables
+// Everyone has their own password: ADMIN_*, OWNER_* and MANAGER_* in Railway variables. All have full access
 function accounts() {
   const e = process.env
-  return [[e.ADMIN_USERNAME, e.ADMIN_PASSWORD], [e.OWNER_USERNAME, e.OWNER_PASSWORD]]
+  return [
+    [e.ADMIN_USERNAME, e.ADMIN_PASSWORD],
+    [e.OWNER_USERNAME, e.OWNER_PASSWORD],
+    [e.MANAGER_USERNAME, e.MANAGER_PASSWORD],
+  ]
     .filter(([username, password]) => username && password)
 }
 
