@@ -16,6 +16,9 @@ const meRouter = require('./routes/me')
 const aiRouter = require('./routes/ai')
 const migrateAccounts = require('./db/accounts')
 
+// One failed request must not stop the site for everyone
+process.on('unhandledRejection', e => console.error('[unhandled]', e))
+
 const app = express()
 const PORT = process.env.PORT || 3001
 
@@ -48,6 +51,10 @@ async function runMigrations() {
     await pool.query(`CREATE TABLE IF NOT EXISTS listing_views (
       listing_id INTEGER NOT NULL, day DATE NOT NULL, count INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (listing_id, day))`)
+    // Taps on "Call", "WhatsApp" and "Telegram" in a listing
+    await pool.query(`CREATE TABLE IF NOT EXISTS listing_contacts (
+      listing_id INTEGER NOT NULL, day DATE NOT NULL, kind TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (listing_id, day, kind))`)
     await pool.query(`CREATE TABLE IF NOT EXISTS search_log (
       id SERIAL PRIMARY KEY, q TEXT NOT NULL, found INTEGER NOT NULL, created_at TIMESTAMPTZ DEFAULT NOW())`)
     // One row per listing filled in by AI: for the daily limits and the cost
@@ -77,7 +84,8 @@ app.use(express.json())
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 3000, standardHeaders: true, legacyHeaders: false }))
 const writeLimit = rateLimit({
   windowMs: 60 * 60 * 1000, max: 300, standardHeaders: true, legacyHeaders: false,
-  skip: req => req.method === 'GET',
+  // Counting taps on "Call" must not use up the limit for posting listings
+  skip: req => req.method === 'GET' || /^\/api\/listings\/\d+\/contact$/.test(req.originalUrl),
   message: { error: 'Слишком много запросов. Попробуйте через час.' },
 })
 app.use(['/api/listings', '/api/report', '/api/me', '/api/ai'], writeLimit)

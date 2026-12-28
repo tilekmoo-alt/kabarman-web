@@ -25,6 +25,7 @@ export const listingsApi = {
   getOne:       (id)        => api.get(`/listings/${id}`),
   getCategories:()          => api.get('/listings/categories'),
   create:       (data)      => api.post('/listings', data),
+  contact:      (id, kind)  => api.post(`/listings/${id}/contact`, { kind }),
   getMine:      ()          => api.get('/me/listings'),
   deleteMine:   (id)        => api.post(`/me/listings/${id}/delete`),
   uploadPhotos: (formData)  => api.post('/listings/photos', formData, {

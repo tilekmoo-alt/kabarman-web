@@ -203,6 +203,7 @@ function StatsTab() {
   const { data: s, error, reload } = useLoad(adminApi.getStats)
   if (!s || error) return <State error={error} reload={reload} />
   const since = s.views.since ? `Считаем с ${date(s.views.since)}` : 'Подсчёт только начался'
+  const contactsSince = s.contacts.since ? `Считаем с ${date(s.contacts.since)}` : 'Подсчёт только начался'
   return (
     <>
       <div className={styles.tiles}>
@@ -216,6 +217,8 @@ function StatsTab() {
         <Tile value={s.users_today} label="Новых аккаунтов сегодня" />
         <Tile value={s.views.today} label="Просмотров сегодня" />
         <Tile value={s.views.month} label="Просмотров за 30 дней" />
+        <Tile value={s.contacts.today} label="Обращений сегодня" />
+        <Tile value={s.contacts.month} label="Обращений за 30 дней" />
       </div>
       <DailyChart days={s.daily} />
       <div className={styles.cards}>
@@ -224,6 +227,11 @@ function StatsTab() {
         <Bars title="Города и районы" note="Первые 10" rows={s.districts} />
         <Bars title="Самые просматриваемые" note={`За 30 дней. ${since}`}
           rows={s.top_views.map(l => ({ key: l.id, name: l.title, count: l.count, href: `/listings/${l.id}` }))} />
+        <Bars title="Обращения к продавцам" note={`Нажатия на кнопки связи за 30 дней. ${contactsSince}`}
+          rows={[['Позвонить', s.contacts.call], ['WhatsApp', s.contacts.whatsapp], ['Telegram', s.contacts.telegram]]
+            .filter(([, count]) => count > 0).map(([name, count]) => ({ name, count }))} />
+        <Bars title="Кому чаще звонят и пишут" note="За 30 дней"
+          rows={s.top_contacts.map(l => ({ key: l.id, name: l.title, count: l.count, href: `/listings/${l.id}` }))} />
         <Bars title="Что ищут" note="За 30 дней" rows={s.searches} />
         <Bars title="Искали и не нашли" note="За 30 дней. Подсказка, каких объявлений не хватает" rows={s.not_found} />
         <Bars title="Переходы по ссылке на приложение" note="kabarman.kg/app за 30 дней"
@@ -384,7 +392,7 @@ function ListingsTab() {
                   <a href={`tel:${l.contact_phone}`}>{l.contact_phone}</a>{l.contact_name && ` · ${l.contact_name}`}
                 </div>
                 <div className={styles.meta}>
-                  Подано {date(l.created_at)}{l.expires_at && `, до ${date(l.expires_at)}`} · просмотров {num(l.views)}
+                  Подано {date(l.created_at)}{l.expires_at && `, до ${date(l.expires_at)}`} · просмотров {num(l.views)} · обращений {num(l.contacts)}
                   {l.reports > 0 && <b> · жалоб {l.reports}</b>}
                 </div>
                 <div className={styles.actions}>

@@ -49,6 +49,7 @@ router.delete('/', handle(async (req, res) => {
     const listings = (await db.query('SELECT id, photos FROM listings WHERE user_id = $1', [req.user.id])).rows
     const ids = listings.map(l => l.id)
     await db.query('DELETE FROM listing_views WHERE listing_id = ANY($1)', [ids])
+    await db.query('DELETE FROM listing_contacts WHERE listing_id = ANY($1)', [ids])
     await db.query(`DELETE FROM reports WHERE target_id = ANY($1) AND type <> 'provider'`, [ids])
     await db.query('DELETE FROM listings WHERE user_id = $1', [req.user.id])
     await db.query('DELETE FROM auth_codes WHERE user_id = $1 OR tg_id = $2', [req.user.id, req.user.tg_id])
@@ -70,7 +71,8 @@ router.get('/listings', handle(async (req, res) => {
   await claimListings(pool, req.user)
   const result = await pool.query(`
     SELECT l.*, ${STATUS} AS status, o.name AS oblast_name, d.name AS district_name,
-           (SELECT COALESCE(SUM(count), 0)::int FROM listing_views v WHERE v.listing_id = l.id) AS views
+           (SELECT COALESCE(SUM(count), 0)::int FROM listing_views v WHERE v.listing_id = l.id) AS views,
+           (SELECT COALESCE(SUM(count), 0)::int FROM listing_contacts c WHERE c.listing_id = l.id) AS contacts
     FROM listings l
     LEFT JOIN oblasts o ON o.id = l.oblast_id
     LEFT JOIN districts d ON d.id = l.district_id

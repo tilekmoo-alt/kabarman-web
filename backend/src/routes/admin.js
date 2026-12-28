@@ -70,7 +70,7 @@ router.use(authAdmin)
 // ── Statistics ────────────────────────────────────────────
 router.get('/stats', handle(async (req, res) => {
   const rows = (sql) => pool.query(sql).then(r => r.rows)
-  const [totals, daily, categories, oblasts, districts, clicks, views, topViews, searches, notFound] = await Promise.all([
+  const [totals, daily, categories, oblasts, districts, clicks, views, topViews, searches, notFound, contacts, topContacts] = await Promise.all([
     rows(`
       SELECT COUNT(*) FILTER (WHERE ${LIVE})::int AS active,
              COUNT(*)::int AS total,
@@ -113,10 +113,21 @@ router.get('/stats', handle(async (req, res) => {
           WHERE created_at > NOW() - INTERVAL '30 days' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15`),
     rows(`SELECT q AS name, COUNT(*)::int AS count FROM search_log
           WHERE created_at > NOW() - INTERVAL '30 days' AND found = 0 GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15`),
+    rows(`SELECT COALESCE(SUM(count) FILTER (WHERE day = ${TODAY}), 0)::int AS today,
+                 COALESCE(SUM(count), 0)::int AS month,
+                 COALESCE(SUM(count) FILTER (WHERE kind = 'call'), 0)::int AS call,
+                 COALESCE(SUM(count) FILTER (WHERE kind = 'whatsapp'), 0)::int AS whatsapp,
+                 COALESCE(SUM(count) FILTER (WHERE kind = 'telegram'), 0)::int AS telegram,
+                 (SELECT TO_CHAR(MIN(day), 'YYYY-MM-DD') FROM listing_contacts) AS since
+          FROM listing_contacts WHERE day > ${TODAY} - 30`),
+    rows(`SELECT l.id, l.title, SUM(c.count)::int AS count
+          FROM listing_contacts c JOIN listings l ON l.id = c.listing_id
+          WHERE c.day > ${TODAY} - 30 GROUP BY l.id ORDER BY 3 DESC, 1 DESC LIMIT 10`),
   ])
   res.json({
     ...totals[0], daily, categories, oblasts, districts, clicks,
     views: views[0], top_views: topViews, searches, not_found: notFound,
+    contacts: contacts[0], top_contacts: topContacts,
   })
 }))
 
@@ -156,6 +167,7 @@ router.get('/listings', handle(async (req, res) => {
     SELECT l.*, o.name AS oblast_name, d.name AS district_name,
            (l.expires_at <= NOW()) AS is_expired,
            (SELECT COALESCE(SUM(count), 0)::int FROM listing_views v WHERE v.listing_id = l.id) AS views,
+           (SELECT COALESCE(SUM(count), 0)::int FROM listing_contacts c WHERE c.listing_id = l.id) AS contacts,
            (SELECT COUNT(*)::int FROM reports r WHERE r.target_id = l.id AND r.type <> 'provider') AS reports
     FROM listings l
     LEFT JOIN oblasts o ON o.id = l.oblast_id

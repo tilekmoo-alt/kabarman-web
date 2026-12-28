@@ -8,7 +8,7 @@ const { uploadToR2 } = require('../utils/r2')
 const { optionalUser } = require('../middleware/authUser')
 const { phoneSql } = require('../utils/phone')
 const { currentCategory } = require('../utils/categories')
-const { countView, logSearch } = require('../utils/counters')
+const { countView, countContact, logSearch } = require('../utils/counters')
 
 async function notifyAdminsNewListing(listingId, l) {
   const token = process.env.BOT_TOKEN
@@ -154,6 +154,12 @@ router.get('/:id', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Ошибка сервера' })
   }
+})
+
+// POST /api/listings/:id/contact { kind: call | whatsapp | telegram }
+router.post('/:id(\\d{1,9})/contact', (req, res) => {
+  countContact(Number(req.params.id), req.body?.kind)
+  res.json({ ok: true })
 })
 
 // POST /api/listings — создать объявление

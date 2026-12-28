@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { listingsApi, reportApi } from '../utils/api'
 import styles from './ListingDetailPage.module.css'
@@ -15,6 +15,15 @@ export default function ListingDetailPage() {
   const handleReport = async () => {
     await reportApi.send('listing', listing.id).catch(() => {})
     setReported(true)
+  }
+
+  // Counts a tap on a contact button, once per button while the page is open
+  const counted = useRef(new Set())
+  const countContact = (kind) => {
+    const key = `${listing.id}:${kind}`
+    if (counted.current.has(key)) return
+    counted.current.add(key)
+    listingsApi.contact(listing.id, kind).catch(() => {})
   }
 
   const handleShare = async () => {
@@ -128,15 +137,15 @@ export default function ListingDetailPage() {
             </div>
 
             <div className={styles.actions}>
-              <a href={wa} target="_blank" className="btn btn-primary">
+              <a href={wa} target="_blank" onClick={() => countContact('whatsapp')} className="btn btn-primary">
                 💬 Написать в WhatsApp
               </a>
               {tg && (
-                <a href={tg} target="_blank" className="btn btn-outline">
+                <a href={tg} target="_blank" onClick={() => countContact('telegram')} className="btn btn-outline">
                   ✈️ Telegram
                 </a>
               )}
-              <a href={`tel:${listing.contact_phone}`} className="btn btn-outline">
+              <a href={`tel:${listing.contact_phone}`} onClick={() => countContact('call')} className="btn btn-outline">
                 📞 Позвонить
               </a>
               <button onClick={handleShare} className="btn btn-outline">

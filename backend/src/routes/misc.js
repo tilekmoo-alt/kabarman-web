@@ -1,11 +1,21 @@
 const router = require('express').Router()
 const pool = require('../db/pool')
 
+// A failed query must answer 500, not stop the server
+const handle = (fn) => async (req, res) => {
+  try {
+    await fn(req, res)
+  } catch (err) {
+    console.error('[misc]', err.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
+  }
+}
+
 // GET /api/categories
-router.get('/categories', async (req, res) => {
+router.get('/categories', handle(async (req, res) => {
   const result = await pool.query('SELECT * FROM categories WHERE is_active=true ORDER BY sort_order')
   res.json(result.rows)
-})
+}))
 
 // GET /api/app-version — latest and minimum supported app versions (edit rows in app_config)
 router.get('/app-version', async (req, res) => {
@@ -19,13 +29,13 @@ router.get('/app-version', async (req, res) => {
 })
 
 // GET /api/oblasts
-router.get('/oblasts', async (req, res) => {
+router.get('/oblasts', handle(async (req, res) => {
   const result = await pool.query('SELECT * FROM oblasts WHERE is_active=true ORDER BY sort_order')
   res.json(result.rows)
-})
+}))
 
 // GET /api/districts?oblast_id=X
-router.get('/districts', async (req, res) => {
+router.get('/districts', handle(async (req, res) => {
   const { oblast_id } = req.query
   if (oblast_id) {
     const result = await pool.query(
@@ -37,7 +47,7 @@ router.get('/districts', async (req, res) => {
     const result = await pool.query('SELECT * FROM districts WHERE is_active=true ORDER BY sort_order')
     res.json(result.rows)
   }
-})
+}))
 
 // POST /api/report — жалоба на объявление или бизнес
 router.post('/report', async (req, res) => {
