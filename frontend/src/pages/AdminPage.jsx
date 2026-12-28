@@ -606,6 +606,107 @@ function SettingsTab() {
   )
 }
 
+// ── AI ────────────────────────────────────────────────────
+const dollars = (n) => `$${n.toFixed(n < 0.1 ? 4 : 2)}`
+
+function AiTab() {
+  const { data, setData, error, reload } = useLoad(adminApi.getAi)
+  const [message, setMessage] = useState('')
+  if (!data || error) return <State error={error} reload={reload} />
+  const set = (key, value) => { setMessage(''); setData(d => ({ ...d, [key]: value })) }
+
+  const save = async (e) => {
+    e.preventDefault()
+    try {
+      const r = await adminApi.saveAi({ enabled: data.enabled, model: data.model, dailyLimit: data.dailyLimit })
+      setData(r.data)
+      setMessage('Сохранено')
+    } catch (err) { setMessage(errorText(err)) }
+  }
+
+  return (
+    <>
+      <form className={`${styles.card} ${styles.settings}`} onSubmit={save}>
+        <h3>Заполнение объявлений с ИИ</h3>
+        {!data.has_key && <p className={styles.error}>В Railway нет ключа ANTHROPIC_API_KEY. Без него ИИ не работает.</p>}
+        <p className={styles.meta}>Сегодня: {num(data.today)}. За месяц: {num(data.month)}, примерно {dollars(data.month_cost)} вместе с проверками.</p>
+        <label className={styles.check}>
+          <input type="checkbox" checked={data.enabled} onChange={e => set('enabled', e.target.checked)} /> Показывать кнопку «Заполнить с ИИ» в приложении
+        </label>
+        <label>Модель
+          <select className="form-input" value={data.model} onChange={e => set('model', e.target.value)}>
+            {data.models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </label>
+        <label>Сколько раз в день на всех
+          <input className="form-input" type="number" min="0" max="10000" value={data.dailyLimit} onChange={e => set('dailyLimit', e.target.value)} />
+          <small>Когда лимит закончится, ИИ до завтра не сработает, объявления подаются как обычно. Одному человеку можно {data.user_limit} раз в день.</small>
+        </label>
+        {message && <p role="status">{message}</p>}
+        <div className={styles.actions}><button className="btn btn-primary btn-sm">Сохранить</button></div>
+      </form>
+      <AiTest models={data.models} />
+    </>
+  )
+}
+
+// Compares what people wrote with what AI suggests. The listings do not change
+function AiTest({ models }) {
+  const [ids, setIds] = useState('')
+  const [rows, setRows] = useState([])
+  const [progress, setProgress] = useState('')
+
+  const run = async (e) => {
+    e.preventDefault()
+    const list = [...new Set(ids.match(/\d+/g) || [])].slice(0, 30)
+    setRows([])
+    for (const [i, id] of list.entries()) {
+      setProgress(`Проверяем ${i + 1} из ${list.length}...`)
+      const results = await Promise.all(models.map(m =>
+        adminApi.testAi(id, m.id).then(r => r.data).catch(err => ({ error: errorText(err) }))))
+      setRows(r => [...r, { id, results }])
+    }
+    setProgress('')
+  }
+  const total = (i) => rows.reduce((n, r) => n + (r.results[i].cost || 0), 0)
+
+  return (
+    <div className={styles.card} style={{ marginTop: 14 }}>
+      <h3>Проверить ИИ</h3>
+      <p className={styles.note}>Введите номера объявлений через запятую, до 30. Сами объявления не изменятся.</p>
+      <form className={styles.testForm} onSubmit={run}>
+        <input className="form-input" value={ids} onChange={e => setIds(e.target.value)} placeholder="981, 973, 971" aria-label="Номера объявлений" />
+        <button className="btn btn-primary btn-sm" disabled={!!progress || !/\d/.test(ids)}>Проверить</button>
+      </form>
+      {progress && <p role="status">{progress}</p>}
+      {rows.map(({ id, results }) => {
+        const listing = results.find(r => !r.error)
+        return (
+          <div key={id} className={styles.testRow}>
+            {listing ? <img src={listing.photo} alt="" /> : <div />}
+            <div>
+              <div><b>№{id}. {listing?.title}</b> <span className={styles.meta}>{listing?.category}</span></div>
+              {results.map((r, i) => (
+                <div key={models[i].id} className={styles.testAnswer}>
+                  <div className={styles.meta}>{models[i].name}{r.cost != null && ` · ${r.seconds.toFixed(1)} с · ${dollars(r.cost)}`}</div>
+                  {r.error ? r.error : !r.suggestion ? 'Не понял, что на фото' : (
+                    <>
+                      <b>{r.suggestion.title}</b> <span className={styles.meta}>{r.suggestion.category}</span>
+                      <div>{r.suggestion.description}</div>
+                      {r.suggestion.ask.length > 0 && <div className={styles.meta}>Попросит дописать: {r.suggestion.ask.join(', ')}</div>}
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+      {rows.length > 0 && !progress && <p className={styles.note}>Всего: {models.map((m, i) => `${m.name} ${dollars(total(i))}`).join(', ')}</p>}
+    </div>
+  )
+}
+
 function LogTab() {
   const { data, error, reload } = useLoad(adminApi.getLog)
   if (!data || error) return <State error={error} reload={reload} />
@@ -623,7 +724,7 @@ function LogTab() {
 // ── Page ──────────────────────────────────────────────────
 const TABS = [
   ['stats', 'Статистика'], ['listings', 'Объявления'], ['reports', 'Жалобы'],
-  ['users', 'Пользователи'], ['bans', 'Блокировки'], ['settings', 'Настройки'], ['log', 'Журнал'],
+  ['users', 'Пользователи'], ['bans', 'Блокировки'], ['ai', 'ИИ'], ['settings', 'Настройки'], ['log', 'Журнал'],
 ]
 
 function Dashboard() {
@@ -657,6 +758,7 @@ function Dashboard() {
         {tab === 'reports' && <ReportsTab onChange={countReports} />}
         {tab === 'users' && <UsersTab />}
         {tab === 'bans' && <BansTab />}
+        {tab === 'ai' && <AiTab />}
         {tab === 'settings' && <SettingsTab />}
         {tab === 'log' && <LogTab />}
       </main>

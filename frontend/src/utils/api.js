@@ -48,6 +48,9 @@ export const adminApi = {
   userAction:    (id, action)   => api.post(`/admin/users/${id}/${action}`),
   getSettings:   ()             => api.get('/admin/settings'),
   saveSettings:  (data)         => api.put('/admin/settings', data),
+  getAi:         ()             => api.get('/admin/ai'),
+  saveAi:        (data)         => api.put('/admin/ai', data),
+  testAi:        (id, model)    => api.post('/admin/ai/test', { id, model }, { timeout: 90000 }),
   getLog:        ()             => api.get('/admin/log')
 }
 

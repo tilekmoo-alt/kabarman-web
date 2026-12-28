@@ -13,6 +13,7 @@ const authRouter = require('./routes/auth')
 const appLinkRouter = require('./routes/applink')
 const adminRouter = require('./routes/admin')
 const meRouter = require('./routes/me')
+const aiRouter = require('./routes/ai')
 const migrateAccounts = require('./db/accounts')
 
 const app = express()
@@ -49,6 +50,11 @@ async function runMigrations() {
       PRIMARY KEY (listing_id, day))`)
     await pool.query(`CREATE TABLE IF NOT EXISTS search_log (
       id SERIAL PRIMARY KEY, q TEXT NOT NULL, found INTEGER NOT NULL, created_at TIMESTAMPTZ DEFAULT NOW())`)
+    // One row per listing filled in by AI: for the daily limits and the cost
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_usage (
+      id SERIAL PRIMARY KEY, user_id INTEGER, model TEXT NOT NULL, day DATE NOT NULL, is_test BOOLEAN NOT NULL DEFAULT false,
+      input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMPTZ DEFAULT NOW())`)
+    await pool.query('CREATE INDEX IF NOT EXISTS ai_usage_day ON ai_usage (day)')
     await pool.query(`CREATE TABLE IF NOT EXISTS admin_log (
       id SERIAL PRIMARY KEY, username TEXT, action TEXT NOT NULL, target TEXT, details TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW())`)
@@ -74,12 +80,13 @@ const writeLimit = rateLimit({
   skip: req => req.method === 'GET',
   message: { error: 'Слишком много запросов. Попробуйте через час.' },
 })
-app.use(['/api/listings', '/api/report', '/api/me'], writeLimit)
+app.use(['/api/listings', '/api/report', '/api/me', '/api/ai'], writeLimit)
 
 app.use('/api/providers', providersRouter)
 app.use('/api/listings', listingsRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/me', meRouter)
+app.use('/api/ai', aiRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api', miscRouter)
 

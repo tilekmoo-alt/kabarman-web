@@ -8,6 +8,7 @@ const { authAdmin } = require('../middleware/auth')
 const { buildSearch } = require('../utils/search')
 const sqlLower = require('../utils/sqlLower')
 const { normalizePhone } = require('../utils/moderation')
+const ai = require('../utils/ai')
 
 const PAGE_SIZE = 30
 const PHONE9 = (column) => `RIGHT(REGEXP_REPLACE(${column}, '\\D', '', 'g'), 9)`
@@ -345,6 +346,56 @@ router.put('/settings', handle(async (req, res) => {
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [latest, min])
   await logAction(req, 'Изменил версии приложения', null, `Последняя ${latest}, минимальная ${min}`)
   res.json({ latest_version: latest, min_version: min })
+}))
+
+// ── AI ────────────────────────────────────────────────────
+async function aiState() {
+  const rows = (await pool.query(`SELECT model, COUNT(*) FILTER (WHERE day = ${ai.TODAY} AND NOT is_test)::int AS today,
+      COUNT(*) FILTER (WHERE NOT is_test)::int AS month, SUM(input_tokens)::float AS input, SUM(output_tokens)::float AS output
+    FROM ai_usage WHERE day >= date_trunc('month', ${ai.TODAY}) GROUP BY model`)).rows
+  const sum = (f) => rows.reduce((n, r) => n + f(r), 0)
+  return {
+    ...await ai.getConfig(), has_key: ai.hasKey(), user_limit: ai.USER_DAILY_LIMIT,
+    models: Object.entries(ai.MODELS).map(([id, m]) => ({ id, name: m.name })),
+    today: sum(r => r.today), month: sum(r => r.month), month_cost: sum(r => ai.cost(r.model, r.input, r.output)),
+  }
+}
+
+router.get('/ai', handle(async (req, res) => res.json(await aiState())))
+
+router.put('/ai', handle(async (req, res) => {
+  const { enabled, model } = req.body
+  const limit = req.body.dailyLimit === '' ? NaN : Number(req.body.dailyLimit)
+  if (typeof enabled !== 'boolean' || !Object.hasOwn(ai.MODELS, model)) return res.status(400).json({ error: 'Проверьте настройки' })
+  if (!Number.isInteger(limit) || limit < 0 || limit > 10000) return res.status(400).json({ error: 'Лимит в день: число от 0 до 10000' })
+  await pool.query(`INSERT INTO app_config (key, value) VALUES ('ai_enabled', $1), ('ai_model', $2), ('ai_daily_limit', $3)
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [enabled ? 'yes' : 'no', model, String(limit)])
+  await logAction(req, 'Изменил настройки ИИ', null, `${enabled ? 'Включён' : 'Выключен'}, ${ai.MODELS[model].name}, до ${limit} в день`)
+  res.json(await aiState())
+}))
+
+// What AI would write for a published listing. Nothing is changed in the listing
+router.post('/ai/test', handle(async (req, res) => {
+  const { model } = req.body
+  if (!Object.hasOwn(ai.MODELS, model)) return res.status(400).json({ error: 'Проверьте настройки' })
+  if (!ai.hasKey()) return res.status(400).json({ error: 'В Railway нет ключа ANTHROPIC_API_KEY' })
+  const l = (await pool.query('SELECT id, title, category, photos FROM listings WHERE id = $1', [toId(req.body.id)])).rows[0]
+  if (!l) return res.status(404).json({ error: 'Не найдено' })
+  if (!(l.photos || []).some(ai.isOwnPhoto)) return res.status(400).json({ error: 'У объявления нет фото' })
+  const started = Date.now()
+  try {
+    const { suggestion, usage } = await ai.suggestListing({ photos: l.photos, model })
+    await pool.query(`INSERT INTO ai_usage (model, day, is_test, input_tokens, output_tokens) VALUES ($1, ${ai.TODAY}, true, $2, $3)`,
+      [model, usage.input, usage.output])
+    res.json({
+      id: l.id, photo: l.photos[0], title: l.title, category: l.category, suggestion,
+      cost: ai.cost(model, usage.input, usage.output), seconds: (Date.now() - started) / 1000,
+    })
+  } catch (e) {
+    console.error('[ai test]', e.status || '', e.message)
+    // The admin sees the reason: a wrong key, no money, no connection
+    res.status(502).json({ error: `ИИ не ответил: ${String(e.message).slice(0, 200)}` })
+  }
 }))
 
 // ── Log ───────────────────────────────────────────────────

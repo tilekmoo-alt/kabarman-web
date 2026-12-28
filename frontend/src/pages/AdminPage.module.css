@@ -87,3 +87,10 @@
   .tiles { grid-template-columns: repeat(4, 1fr); }
   .cards { columns: 2; }
 }
+
+.settings .check { display: flex; align-items: center; gap: 8px; font-size: 15px; color: inherit; }
+.testForm { display: flex; gap: 8px; }
+.testForm input { flex: 1; min-width: 0; }
+.testRow { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); margin-top: 14px; font-size: 14px; }
+.testRow img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; }
+.testAnswer { margin-top: 8px; }

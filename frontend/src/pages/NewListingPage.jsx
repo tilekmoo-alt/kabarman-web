@@ -22,6 +22,7 @@ export const CATS = [
   { emoji: '🛠', name: 'Услуги' },
   { emoji: '🍽', name: 'Кафе, рестораны' },
   { emoji: '🔌', name: 'Бытовая техника' },
+  { emoji: '📱', name: 'Телефоны и электроника' },
   { emoji: '🛋', name: 'Мебель' },
   { emoji: '🐑', name: 'Агробазар' },
   { emoji: '🏡', name: 'Все для дома' },

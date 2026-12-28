@@ -1,8 +1,15 @@
+// Must match src/categories.js in the app and the lists on the site
+const CATEGORIES = [
+  'Недвижимость', 'Авто', 'Автозапчасти', 'Спецтехника', 'Гостиницы и отели', 'Работа', 'Еда', 'Бизнес', 'Такси', 'Аптека',
+  'Сельхозтехника', 'Ремонт, строители', 'Услуги', 'Кафе, рестораны', 'Бытовая техника', 'Телефоны и электроника', 'Мебель',
+  'Агробазар', 'Все для дома', 'Барахолка', 'Куплю', 'Образование, курсы', 'Развлечения', 'Другое',
+]
+
 // Old category names still sent by older app versions -> current names.
 // Applied when a listing is created, when the feed is filtered, and once at startup.
 const LEGACY_CATEGORIES = {
   'Транспорт': 'Авто',
-  'Электроника': 'Бытовая техника',
+  'Электроника': 'Телефоны и электроника',
   'Суточные квартиры': 'Недвижимость',
   'Хостел': 'Гостиницы и отели',
   'А-фреймы и барнхаусы': 'Гостиницы и отели',
@@ -20,4 +27,4 @@ const LEGACY_CATEGORIES = {
 
 const currentCategory = (name) => LEGACY_CATEGORIES[name] || name
 
-module.exports = { LEGACY_CATEGORIES, currentCategory }
+module.exports = { CATEGORIES, LEGACY_CATEGORIES, currentCategory }

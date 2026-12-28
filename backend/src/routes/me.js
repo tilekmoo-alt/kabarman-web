@@ -52,6 +52,7 @@ router.delete('/', handle(async (req, res) => {
     await db.query(`DELETE FROM reports WHERE target_id = ANY($1) AND type <> 'provider'`, [ids])
     await db.query('DELETE FROM listings WHERE user_id = $1', [req.user.id])
     await db.query('DELETE FROM auth_codes WHERE user_id = $1 OR tg_id = $2', [req.user.id, req.user.tg_id])
+    await db.query('UPDATE ai_usage SET user_id = NULL WHERE user_id = $1', [req.user.id])
     await db.query('DELETE FROM users WHERE id = $1', [req.user.id])
     // A photo may be shown in someone else's listing too, keep those
     const urls = listings.flatMap(l => l.photos || [])
